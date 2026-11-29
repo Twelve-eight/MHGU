@@ -27,10 +27,11 @@
 | **道具箱扩容 V7** | `patch/1.4.0.pchtxt` · [dist/mhgu-item-box-v7.zip](dist/mhgu-item-box-v7.zip)（`27,215 B`，SHA `7d4c00a5...`） | **PARTIAL**：生成脚本与补丁偏移已冻结；`experimental-v8` 保持试验隔离 | OpenGL 启动加载 123 行补丁通过，仍缺游戏内开箱 30 页视觉与边界实机确认；`0x19B1F4` 预设互拷缺 idx 边界（known-gap） |
 | **`dttune` 同步发布** | `tools/mhgu/dttune-all.mjs` · [dttune.md](docs/reference/formats/dttune.md) | **PARTIAL**：已改全批先构建、同目录暂存替换、失败逆序回滚并保全诊断日志 | 缺真实全量发布清单与二进制语义认证 |
 | **GU 怪物数据表** | `docs/data/gu-{attack-rows,hit-shapes}-em001/007/011.tsv`、`em001-bodydata.tsv`、`gu-portable-cells.tsv` | **PARTIAL**：2026-11-21 新增 `em001`（雌火龙/紫毒姬）150 行攻击、71 行形状、33 条体表入库；生成器 `rows-build.mjs` 与 SA 输入本轮已备份至 `MHGU-private/provenance-cache/em001-20261121/` | 生成器脚本尚未迁入 `MHGU/tools/` 受控目录；SA 导出的未知字段仍保留默认零值 |
-| **ARM32 静态分析** | `tools/mcp/mhgu-re.mjs`、`tools/audit/check.mjs`、`tools/gu-moves/` | `movw`/`emc` 边界已补修；`P128` 分支与 `4,272/52,692 (8.11%)` 占比已独立解释 | `P126 -> P129 -> P128` 派发口径切换与旧样本池重采样保持 **HOLD**，待用户裁决；运行 `audit/check.mjs` 仅限主会话串行 |
+| **ARM32 静态分析与代码点亮** | `tools/mhgu/arm32-static-index.mjs`（Wave 12 洁净室 MIT 索引库，`6/6` 自测 PASS）、`tools/mcp/mhgu-re.mjs`、`tools/audit/check.mjs`、`tools/gu-moves/` | Wave 12 统计严谨化复验通过：`Pre-R8b = 93.50%` 字节 / `90.69%` 函数，最终口径 **`96.04%` 字节 / `95.11%` 函数**（`Retile-v2: 96.05% / 96.27%`，`6/6` 正负对照 PASS，`audit/check.mjs` `ALL PASS` `[C]`） | `P126 -> P129 -> P128` 派发口径切换与旧样本池重采样保持 **HOLD**，待用户裁决；运行 `audit/check.mjs` 仅限主会话串行 |
 
 ## 3. 近期清理与工作规则
 
 - 完整工作区当前状态与推进队列见 [CURRENT-STATUS-20261128.md](../docs/reference/CURRENT-STATUS-20261128.md) 与 [WORKSPACE-NEXT.md](../docs/project/WORKSPACE-NEXT.md)（历史留档见 [2026-11-28 归档包](../archive/workspace-history/2026-11-28-compaction/README.md)）。
 - 洁净室开发铁律：外部模组统一置于 `MHGU-private/external-mods/` 仅做只读格式/地址事实对账，公开仓 `tools/mhgu/*.mjs`（MIT）严禁复制任何 GPL/ARR 代码，且每个新格式解析器均须附带无镜像合成自测 + 私有 RomFS 无损往返校验并接入 `mod-diff.mjs`。
+- **GitHub MH 项目巡仓规范**：调研任何 GitHub 上的 MH 相关仓库时，必须顺手浏览该作者账号下的**全部公开仓库**（检查关联工具、插件、前置库或格式说明），只读拉取统一隔离在 `MHGU-private/external-mods/<author>/`。
 - 对话中提及反汇编工具注意：`tools/mhgu/arm32.mjs` 的 `disasm(vaddr, count)` 第二参数是指令条数，非结束地址。
