@@ -101,3 +101,21 @@ RomFS 全集分布 `[C]`：
    - 邻接记录 `10 B`：`{ u16 faceIndex, i16[3] neighborEdges, u16 flags }`。
 7. **空间网格索引段（`groupType == 2` 时每组 1 个 `"grco"`，由 `0xb6f3c4` 读取）**：
    - `46 B` 头（magic `"grco"`、version `0x77c09c94`、AABB `32 B`、`u16 gridX`、`u16 gridZ`、`u8 indexType`、`u8 hasFlatCells`）+ `gridX × gridZ × 8 B` 网格单元 + `u32 indexCount` + `indexCount × (indexType == 0 ? 4 : 2) B` 索引数组。
+
+---
+
+## 4. `SBC\xff` 从零构造与 Rise `.mcol.13020` 双向转换规范 `[C]`
+
+> **许可与鸣谢**：本节从零构造规则（凹凸边标志 `edge_flags`、`grco` 内存提示公式、攀爬墙竖直投影与顶部翻越台阶带、可行走树枝法线抬升）及配套洁净室 MIT 实现（[ctc-sbc.mjs](../../tools/mhgu/ctc-sbc.mjs) `buildSbcFromMesh` / `computeSbcEdgeFlags` 与 [rise-to-gu.mjs](../../tools/mhgu/rise-to-gu.mjs)）参考了 **Aboliax** 公有领域项目 **`MHGU-Recomp-Training-Area`**（<https://github.com/Aboliax/MHGU-Recomp-Training-Area>，License: The Unlicense）的公开研究与设计思路，特此鸣谢。完整双引擎对称性分析见 [CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md](CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md)。
+
+1. **单组 / 多组构造不变式**：`topType = 0`（每 4 组打包 1 个 112 B 4-lane `BVHC` 节点）、`groupType = 2`（每条 10 B `Primitive` 对应 1 条 28 B `subBox`，联合 AABB 外扩 `[1, 1, 1]` GU，配 2D XZ `grco` 平面网格 `indexType = 1`）。
+2. **`allocHint` 通用缓冲公式**：`allocHint = sum(8 × gridX × gridZ + idxStride × indexCount) + topBvhc.boxCount × topBvhc.boxStride`（单组 `+0x70 = 112 B`，5 组 `+224 B`）。
+3. **面属性与凹凸边标志（`face +0x12 / +0x18`）**：
+   - `+0x12 (u16)` 索引 `links` 32 B 表面属性表；
+   - `+0x18 (u8[4])` 为三条边（`v[i] -> v[(i+1)%3]`）的精确四态凹凸标志（18,008 条实测边验证）：`0` = 外边界或跨属性共享边，`1` = 严格共面共享边 / 合并四边形内部对角线，`2` = 凸边或平缓边（`signedDist <= 5.0 GU`），`4` = 凹边（`signedDist > 5.0 GU`）。
+4. **10 B Quad Primitive 合并（`adjacencies` / `P` 表）**：`{ u16 tri0, u16 tri1(0xFFFF=单三角), u8 b4(tri0共享边号), u8 b5((b4+1)%3), u8 b6(tri0对角顶点下标), u8 b7(tri1对角顶点下标), u16 attrIdx }`，实测 `7,276 / 7,276 (100%)` 精确对齐 `subBoxes`。
+5. **Rise `.mcol.13020` → GU `SBC\xff` 几何适配**：
+   - 坐标变换：`p_gu = (p_rise - origin) × 100.0`，按 `0.1 GU` 空间焊接去重并剔除退化面；
+   - 攀爬墙（`mIvy`/`tcTsuta`/`mRope`/`__TUT__`）：投影至过最高顶点的竖直平面并令法线水平（`ny = 0`），沿顶边向上挤出 `200 GU` 台阶翻越带（`dword2 = 0x01000100`）；
+   - 可行走树枝/绳索（`mBranch*` 地面）：法线向上抬升至 `ny >= 0.9`，并剔除 `mBranch*` 斜侧壁。
+

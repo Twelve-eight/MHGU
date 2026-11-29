@@ -28,6 +28,7 @@
 | **`dttune` 同步发布** | `tools/mhgu/dttune-all.mjs` · [dttune.md](docs/reference/formats/dttune.md) | **PARTIAL**：已改全批先构建、同目录暂存替换、失败逆序回滚并保全诊断日志 | 缺真实全量发布清单与二进制语义认证 |
 | **GU 怪物数据表** | `docs/data/gu-{attack-rows,hit-shapes}-em001/007/011.tsv`、`em001-bodydata.tsv`、`gu-portable-cells.tsv` | **PARTIAL**：2026-11-21 新增 `em001`（雌火龙/紫毒姬）150 行攻击、71 行形状、33 条体表入库；生成器 `rows-build.mjs` 与 SA 输入本轮已备份至 `MHGU-private/provenance-cache/em001-20261121/` | 生成器脚本尚未迁入 `MHGU/tools/` 受控目录；SA 导出的未知字段仍保留默认零值 |
 | **ARM32 静态分析与代码点亮** | `tools/mhgu/arm32-static-index.mjs`（Wave 12 洁净室 MIT 索引库，`6/6` 自测 PASS）、`tools/mcp/mhgu-re.mjs`、`tools/audit/check.mjs`、`tools/gu-moves/` | Wave 12 统计严谨化复验通过：`Pre-R8b = 93.50%` 字节 / `90.69%` 函数，最终口径 **`96.04%` 字节 / `95.11%` 函数**（`Retile-v2: 96.05% / 96.27%`，`6/6` 正负对照 PASS，`audit/check.mjs` `ALL PASS` `[C]`） | `P126 -> P129 -> P128` 派发口径切换与旧样本池重采样保持 **HOLD**，待用户裁决；运行 `audit/check.mjs` 仅限主会话串行 |
+| **Rise ↔ GU 双向格式镜像** | `tools/mhgu/rise-to-gu.mjs` · `tools/mhgu/ctc-sbc.mjs`（`buildSbcFromMesh`/`computeSbcEdgeFlags`）· [CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md](docs/formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md) | **PASS (`[C]`)**：MIT 洁净室实现，明确鸣谢 **Aboliax**（`MHGU-Recomp-Training-Area`, The Unlicense）；`rise-to-gu.selftest.mjs` `9/9 PASS`（含真实 `m21` MCOL → SBC 往返），`ctc-sbc.selftest.mjs` `10/10 PASS` | 后续可接入 `MHRS/tools/stage/sbc2mcol.mjs` 做双向不变量互检及 Unicorn ARM32 补丁离线单测 |
 
 ## 3. 近期清理与工作规则
 

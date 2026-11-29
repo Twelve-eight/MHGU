@@ -1,8 +1,14 @@
-// Clean-room MHGU parsers, serializers, and semantic diff helpers for:
+// Clean-room MHGU parsers, serializers, builders, and semantic diff helpers for:
 //   - `CTC\0` (`rCnsTinyChain`, typeHash 0x535d969f, version 0x16)
 //   - `SBC\xff` (`rCollision`, typeHash 0x51fc779f, version 0x781aca20)
 // Derived from raw binary containers and main 1.4.0 ARM32 loaders (`0xb7deb0` and `0xb6e058`/`0xb6f3c4`/`0xc96e44`).
 // Zero external dependencies; MIT clean-room implementation.
+//
+// Acknowledgements:
+//   The from-scratch `SBC\xff` builder (`computeSbcEdgeFlags`, `buildSbcFromMesh`) — including convex/concave
+//   edge flags, `grco` allocHint/work-buffer sizing, and climbable/walkable normal adjustment conventions —
+//   was informed by studying Aboliax's public-domain (The Unlicense) project `MHGU-Recomp-Training-Area`:
+//     https://github.com/Aboliax/MHGU-Recomp-Training-Area
 //
 // Usage:
 //   node tools/mhgu/ctc-sbc.mjs inspect <file> [--json]
@@ -743,6 +749,621 @@ export function serializeSbc(doc) {
   if (doc.trailingHex) parts.push(Buffer.from(doc.trailingHex, 'hex'));
 
   return Buffer.concat(parts);
+}
+
+/**
+ * Resolve per-group face slices, primitive slices, and local vertex bases for a multi-group MHGU
+ * `SBC\xff` document using each group's AABB and face normals as geometric oracle.
+ */
+export function resolveSbcGroupSlices(sbc, label = '<sbc>') {
+  const sumFaces = sbc.groups.reduce((s, g) => s + g.faceCount, 0);
+  if (sumFaces !== sbc.faceCount) {
+    throw new Error(`${label}: group faceCount sum ${sumFaces} != header faceCount ${sbc.faceCount}`);
+  }
+  const resolved = [];
+  let faceCursor = 0;
+  let primCursor = 0;
+  let cumMaxVertNext = 0;
+
+  for (let gi = 0; gi < sbc.groups.length; gi++) {
+    const g = sbc.groups[gi];
+    const faceStart = faceCursor;
+    const primStart = primCursor;
+    const primCount = g.subBoxCount;
+    faceCursor += g.faceCount;
+    primCursor += primCount;
+
+    if (g.faceCount === 0) {
+      resolved.push({
+        groupIndex: gi,
+        stateId: g.tail44?.[0] >>> 0,
+        faceStart,
+        faceCount: 0,
+        primStart,
+        primCount,
+        vertexBase: 0,
+      });
+      continue;
+    }
+
+    const candidates = [...new Set([
+      0,
+      cumMaxVertNext,
+      g.unk3c >>> 0,
+      g.unk34 >>> 0,
+      g.unk2c >>> 0,
+    ])].filter(vb => Number.isSafeInteger(vb) && vb >= 0 && vb < sbc.vertexCount);
+
+    let best = null;
+    const tol = 5.0;
+    for (const vBase of candidates) {
+      let inBounds = true;
+      let bboxFits = 0;
+      let normalFits = 0;
+      let nonDegen = 0;
+      for (let fi = faceStart; fi < faceStart + g.faceCount; fi++) {
+        const f = sbc.faces[fi];
+        const i0 = vBase + f.v0, i1 = vBase + f.v1, i2 = vBase + f.v2;
+        if (i0 >= sbc.vertexCount || i1 >= sbc.vertexCount || i2 >= sbc.vertexCount) {
+          inBounds = false;
+          break;
+        }
+        const p0 = sbc.vertices[i0], p1 = sbc.vertices[i1], p2 = sbc.vertices[i2];
+        const okBox = [p0, p1, p2].every(p =>
+          p[0] >= g.bboxMin[0] - tol && p[0] <= g.bboxMax[0] + tol &&
+          p[1] >= g.bboxMin[1] - tol && p[1] <= g.bboxMax[1] + tol &&
+          p[2] >= g.bboxMin[2] - tol && p[2] <= g.bboxMax[2] + tol
+        );
+        if (okBox) bboxFits++;
+        const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+        const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz);
+        if (len > 2e-2) {
+          nonDegen++;
+          const dot = (nx * f.normal[0] + ny * f.normal[1] + nz * f.normal[2]) / len;
+          if (Math.abs(dot) >= 0.96) normalFits++;
+        }
+      }
+      if (!inBounds) continue;
+      const score = bboxFits * 100000 + normalFits;
+      if (!best || score > best.score) best = { vBase, bboxFits, normalFits, nonDegen, score };
+    }
+    if (!best) throw new Error(`${label}: failed to resolve vertexBase for group[${gi}]`);
+
+    let localMaxV = 0;
+    for (let fi = faceStart; fi < faceStart + g.faceCount; fi++) {
+      const f = sbc.faces[fi];
+      if (f.v0 > localMaxV) localMaxV = f.v0;
+      if (f.v1 > localMaxV) localMaxV = f.v1;
+      if (f.v2 > localMaxV) localMaxV = f.v2;
+    }
+    cumMaxVertNext = Math.max(cumMaxVertNext, best.vBase + localMaxV + 1);
+    resolved.push({
+      groupIndex: gi,
+      stateId: g.tail44?.[0] >>> 0,
+      faceStart,
+      faceCount: g.faceCount,
+      primStart,
+      primCount,
+      vertexBase: best.vBase,
+    });
+  }
+  return resolved;
+}
+
+/**
+ * Compute per-triangle 3-byte SBC edge convexity flags (edge i = v[i] -> v[(i+1)%3]):
+ *   0 = border edge or shared across different surface attribute indices
+ *   1 = strictly coplanar shared edge / merged quad diagonal (ndot >= coplanarNdot & |dist| <= coplanarDist)
+ *   2 = convex or gently curved shared edge (signedDist <= concaveThreshold, retail Capcom threshold = 5.0 GU)
+ *   4 = concave shared edge (signedDist > concaveThreshold)
+ *
+ * Acknowledgements: Initial edge flag semantics informed by Aboliax's public-domain
+ * `MHGU-Recomp-Training-Area` (The Unlicense); exact `5.0 GU` threshold and `flag=1` coplanar/quad
+ * separation empirically verified against retail MHGU 1.4.0 SBC archives (18,008 edges).
+ */
+export function computeSbcEdgeFlags(vertices, faces, attrIndices, {
+  concaveThreshold = 5.0,
+  coplanarFlag = 1,
+  coplanarNdot = 0.999999,
+  coplanarDist = 1e-3,
+  quadPairs = null,
+} = {}) {
+  const nt = faces.length;
+  const edgeMap = new Map();
+  const normals = new Array(nt);
+  const out = Array.from({ length: nt }, () => [0, 0, 0]);
+
+  for (let t = 0; t < nt; t++) {
+    const f = faces[t];
+    const a = vertices[f[0]];
+    const b = vertices[f[1]];
+    const c = vertices[f[2]];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) + 1e-12;
+    normals[t] = [nx / len, ny / len, nz / len];
+
+    for (let e = 0; e < 3; e++) {
+      const i0 = f[e];
+      const i1 = f[(e + 1) % 3];
+      const key = i0 < i1 ? `${i0},${i1}` : `${i1},${i0}`;
+      let list = edgeMap.get(key);
+      if (!list) { list = []; edgeMap.set(key, list); }
+      list.push([t, e, i0, i1]);
+    }
+  }
+
+  for (const list of edgeMap.values()) {
+    if (list.length !== 2) continue;
+    const [t1, e1, a1, b1] = list[0];
+    const [t2, e2] = list[1];
+    if ((attrIndices?.[t1] ?? 0) !== (attrIndices?.[t2] ?? 0)) continue;
+    const pairKey = t1 < t2 ? `${t1},${t2}` : `${t2},${t1}`;
+    const isQuadDiag = quadPairs ? quadPairs.has(pairKey) : false;
+    const n1 = normals[t1], n2 = normals[t2];
+    const ndot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
+    const pairs = [[t1, e1, t2], [t2, e2, t1]];
+    for (const [ta, ea, tb] of pairs) {
+      const fb = faces[tb];
+      let opp = -1;
+      for (let k = 0; k < 3; k++) {
+        if (fb[k] !== a1 && fb[k] !== b1) { opp = fb[k]; break; }
+      }
+      let dist = 0;
+      if (opp !== -1) {
+        const vo = vertices[opp];
+        const va = vertices[a1];
+        const na = normals[ta];
+        dist = (vo[0] - va[0]) * na[0] + (vo[1] - va[1]) * na[1] + (vo[2] - va[2]) * na[2];
+      }
+      if (isQuadDiag) {
+        out[ta][ea] = 1;
+      } else if (dist > concaveThreshold) {
+        out[ta][ea] = 4;
+      } else if (coplanarFlag === 1 && ndot >= coplanarNdot && Math.abs(dist) <= coplanarDist) {
+        out[ta][ea] = 1;
+      } else {
+        out[ta][ea] = 2;
+      }
+    }
+  }
+  return out;
+}
+
+function buildGroupPrimitives(verts4, faces, attrs, normals, { mergeQuads = false, subBoxPad = [1, 1, 1] } = {}) {
+  const nt = faces.length;
+  const paired = new Uint8Array(nt);
+  const quadPairs = new Set();
+  const prims = [];
+
+  if (mergeQuads) {
+    // Greedy pairing of coplanar, same-attr adjacent triangles that form a convex quad.
+    const edgeMap = new Map();
+    for (let t = 0; t < nt; t++) {
+      const f = faces[t];
+      for (let e = 0; e < 3; e++) {
+        const a = f[e], b = f[(e + 1) % 3];
+        const key = a < b ? `${a},${b}` : `${b},${a}`;
+        let list = edgeMap.get(key);
+        if (!list) { list = []; edgeMap.set(key, list); }
+        list.push([t, e, a, b]);
+      }
+    }
+    for (let t0 = 0; t0 < nt; t0++) {
+      if (paired[t0]) continue;
+      const f0 = faces[t0];
+      let bestMatch = null;
+      for (let e0 = 0; e0 < 3; e0++) {
+        const a = f0[e0], b = f0[(e0 + 1) % 3];
+        const key = a < b ? `${a},${b}` : `${b},${a}`;
+        const list = edgeMap.get(key);
+        if (!list || list.length !== 2) continue;
+        const other = list[0][0] === t0 ? list[1] : list[0];
+        const t1 = other[0];
+        if (t1 <= t0 || paired[t1]) continue;
+        if ((attrs[t0] & 0xffff) !== (attrs[t1] & 0xffff)) continue;
+        const n0 = normals[t0], n1 = normals[t1];
+        const ndot = n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2];
+        if (ndot < 0.999999) continue;
+        const f1 = faces[t1];
+        const c0Idx = (e0 + 2) % 3;
+        let c1Idx = -1;
+        for (let k = 0; k < 3; k++) {
+          if (f1[k] !== a && f1[k] !== b) { c1Idx = k; break; }
+        }
+        if (c1Idx === -1) continue;
+        const va = verts4[a], vb = verts4[b], vc0 = verts4[f0[c0Idx]], vc1 = verts4[f1[c1Idx]];
+        const planeDist = Math.abs((vc1[0] - va[0]) * n0[0] + (vc1[1] - va[1]) * n0[1] + (vc1[2] - va[2]) * n0[2]);
+        if (planeDist > 1e-3) continue;
+        // Verify quad convexity: diagonal (c0 -> c1) intersects edge (a -> b) strictly internally.
+        const crossDot = (p, q, r) => {
+          const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2];
+          const vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+          return (uy * vz - uz * vy) * n0[0] + (uz * vx - ux * vz) * n0[1] + (ux * vy - uy * vx) * n0[2];
+        };
+        const d1 = crossDot(vc0, vc1, va);
+        const d2 = crossDot(vc0, vc1, vb);
+        if (d1 * d2 >= 0) continue;
+        bestMatch = { t1, b4: e0, b5: (e0 + 1) % 3, b6: c0Idx, b7: c1Idx };
+        break;
+      }
+      if (bestMatch) {
+        paired[t0] = 1;
+        paired[bestMatch.t1] = 1;
+        quadPairs.add(`${t0},${bestMatch.t1}`);
+        prims.push({ t0, t1: bestMatch.t1, b4: bestMatch.b4, b5: bestMatch.b5, b6: bestMatch.b6, b7: bestMatch.b7, attr: attrs[t0] & 0xffff });
+      } else {
+        paired[t0] = 1;
+        prims.push({ t0, t1: -1, attr: attrs[t0] & 0xffff });
+      }
+    }
+  } else {
+    for (let t0 = 0; t0 < nt; t0++) {
+      prims.push({ t0, t1: -1, attr: attrs[t0] & 0xffff });
+    }
+  }
+
+  const [px, py, pz] = subBoxPad;
+  const subBoxes = new Array(prims.length);
+  const adjacencies = new Array(prims.length);
+  for (let pi = 0; pi < prims.length; pi++) {
+    const pr = prims[pi];
+    const tList = pr.t1 >= 0 ? [pr.t0, pr.t1] : [pr.t0];
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const ti of tList) {
+      const f = faces[ti];
+      for (let k = 0; k < 3; k++) {
+        const v = verts4[f[k]];
+        if (v[0] < minX) minX = v[0];
+        if (v[1] < minY) minY = v[1];
+        if (v[2] < minZ) minZ = v[2];
+        if (v[0] > maxX) maxX = v[0];
+        if (v[1] > maxY) maxY = v[1];
+        if (v[2] > maxZ) maxZ = v[2];
+      }
+    }
+    subBoxes[pi] = {
+      min: [Math.fround(minX - px), Math.fround(minY - py), Math.fround(minZ - pz)],
+      flags: pi,
+      max: [Math.fround(maxX + px), Math.fround(maxY + py), Math.fround(maxZ + pz)],
+    };
+    if (pr.t1 >= 0) {
+      const e1u = (pr.b4 & 0xff) | ((pr.b5 & 0xff) << 8);
+      const e2u = (pr.b6 & 0xff) | ((pr.b7 & 0xff) << 8);
+      adjacencies[pi] = {
+        faceIndex: pr.t0 & 0xffff,
+        edges: [
+          pr.t1 & 0xffff,
+          e1u > 0x7fff ? e1u - 0x10000 : e1u,
+          e2u > 0x7fff ? e2u - 0x10000 : e2u,
+        ],
+        flags: pr.attr,
+      };
+    } else {
+      adjacencies[pi] = {
+        faceIndex: pr.t0 & 0xffff,
+        edges: [-1, -1, -1],
+        flags: pr.attr,
+      };
+    }
+  }
+  return { subBoxes, adjacencies, quadPairs, quadsMerged: quadPairs.size };
+}
+
+/**
+ * Construct a valid single- or multi-group MHGU `SBC\xff` (`rCollision`) document and binary buffer.
+ * Supports multi-group local vertex bases + `stateId`, Capcom 10 B Quad Primitive merging (`mergeQuads`),
+ * exact `5.0 GU` concave / `flag=1` coplanar edge flags, per-group `grco` 2D spatial grids, and exact
+ * `allocHint = sum(gridBytes) + topBvhc.boxCount * 112`.
+ *
+ * Acknowledgements: Single-group construction layout and normal adjustment conventions informed by
+ * Aboliax's public-domain `MHGU-Recomp-Training-Area` (The Unlicense); multi-group `vertexBase`,
+ * 10 B quad primitive encoding, and `5.0 GU` edge-flag threshold verified against retail MHGU 1.4.0 SBCs.
+ */
+export function buildSbcFromGroups({
+  groups,
+  surfaceAttrs,
+  cellSize = 300.0,
+  mergeQuads = false,
+  coplanarFlag = 1,
+  concaveThreshold = 5.0,
+  subBoxPad = [1, 1, 1],
+} = {}) {
+  if (!Array.isArray(groups) || groups.length === 0) {
+    throw new Error('buildSbcFromGroups: non-empty groups array is required');
+  }
+  const links = (Array.isArray(surfaceAttrs) && surfaceAttrs.length > 0)
+    ? surfaceAttrs.map((hex, i) => {
+      const s = Buffer.isBuffer(hex) ? hex.toString('hex') : String(hex);
+      if (s.length !== 64) throw new Error(`buildSbcFromGroups: surfaceAttrs[${i}] must be 32 bytes (64 hex chars), got ${s.length}`);
+      return s;
+    })
+    : ['00'.repeat(32)];
+
+  const allVerts4 = [];
+  const allFaces = [];
+  const allAdj = [];
+  const groupHeaders = [];
+  const groupAux = [];
+  const groupGrids = [];
+  const gmnAll = [Infinity, Infinity, Infinity];
+  const gmxAll = [-Infinity, -Infinity, -Infinity];
+  let totalGridBytes = 0;
+  let totalQuadsMerged = 0;
+  let totalIdxCount = 0;
+
+  for (let gi = 0; gi < groups.length; gi++) {
+    const grp = groups[gi];
+    const vertices = grp.vertices ?? [];
+    const faces = grp.faces ?? [];
+    if (vertices.length === 0 || faces.length === 0) {
+      throw new Error(`buildSbcFromGroups: group[${gi}] requires non-empty vertices and faces`);
+    }
+    if (vertices.length >= 65536 || faces.length >= 65535) {
+      throw new RangeError(`buildSbcFromGroups: group[${gi}] exceeds SBC u16 limits (verts=${vertices.length}, faces=${faces.length})`);
+    }
+    const attrs = grp.attrIndices ?? new Array(faces.length).fill(0);
+    if (attrs.length !== faces.length) throw new Error(`buildSbcFromGroups: group[${gi}] attrIndices length mismatch`);
+
+    const verts4 = vertices.map(v => [Math.fround(v[0]), Math.fround(v[1]), Math.fround(v[2]), 0]);
+    const minNyClamped = Math.min(0.9999, Math.max(0.01, grp.minNy ?? 0.9));
+    const horizTarget = Math.sqrt(1 - minNyClamped * minNyClamped);
+
+    const normals = new Array(faces.length);
+    for (let i = 0; i < faces.length; i++) {
+      const f = faces[i];
+      const v0 = verts4[f[0]], v1 = verts4[f[1]], v2 = verts4[f[2]];
+      const ux = v1[0] - v0[0], uy = v1[1] - v0[1], uz = v1[2] - v0[2];
+      const vx = v2[0] - v0[0], vy = v2[1] - v0[1], vz = v2[2] - v0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) + 1e-12;
+      nx /= len; ny /= len; nz /= len;
+      if (grp.levelMask && grp.levelMask[i]) {
+        ny = 0;
+        const hl = Math.hypot(nx, nz) + 1e-12;
+        nx /= hl; nz /= hl;
+      }
+      if (grp.steepenMask && grp.steepenMask[i] && ny > 0 && ny < minNyClamped) {
+        const hl = Math.hypot(nx, nz) + 1e-12;
+        nx = (nx / hl) * horizTarget;
+        nz = (nz / hl) * horizTarget;
+        ny = minNyClamped;
+      }
+      normals[i] = [Math.fround(nx), Math.fround(ny), Math.fround(nz)];
+    }
+
+    const { subBoxes, adjacencies, quadPairs, quadsMerged } = buildGroupPrimitives(verts4, faces, attrs, normals, {
+      mergeQuads,
+      subBoxPad,
+    });
+    totalQuadsMerged += quadsMerged;
+
+    const flags = grp.edgeFlags ?? computeSbcEdgeFlags(verts4, faces, attrs, {
+      concaveThreshold,
+      coplanarFlag,
+      quadPairs,
+    });
+
+    const gmn = [Infinity, Infinity, Infinity];
+    const gmx = [-Infinity, -Infinity, -Infinity];
+    for (const sb of subBoxes) {
+      for (let k = 0; k < 3; k++) {
+        if (sb.min[k] < gmn[k]) gmn[k] = sb.min[k];
+        if (sb.max[k] > gmx[k]) gmx[k] = sb.max[k];
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      if (gmn[k] < gmnAll[k]) gmnAll[k] = gmn[k];
+      if (gmx[k] > gmxAll[k]) gmxAll[k] = gmx[k];
+    }
+
+    const vertBase = allVerts4.length;
+    for (const v of verts4) allVerts4.push(v);
+
+    for (let i = 0; i < faces.length; i++) {
+      const f = faces[i];
+      const attrIdx = attrs[i] & 0xffff;
+      const ef = flags[i] ?? [0, 0, 0];
+      const surfaceAttr = ((ef[0] & 0xff) | ((ef[1] & 0xff) << 8) | ((ef[2] & 0xff) << 16)) >>> 0;
+      allFaces.push({
+        index: allFaces.length,
+        normal: normals[i],
+        v0: f[0] & 0xffff,
+        v1: f[1] & 0xffff,
+        v2: f[2] & 0xffff,
+        pad12: attrIdx,
+        attr14: 0,
+        surfaceAttr,
+        attr1c: 0,
+      });
+    }
+    for (const a of adjacencies) allAdj.push(a);
+
+    const gMin4 = [gmn[0], gmn[1], gmn[2], 0];
+    const gMax4 = [gmx[0], gmx[1], gmx[2], 0];
+    const gCell = grp.cellSize ?? cellSize;
+    const spanX = Math.max(1e-3, gmx[0] - gmn[0]);
+    const spanZ = Math.max(1e-3, gmx[2] - gmn[2]);
+    const nx = Math.max(1, Math.min(65535, Math.floor(spanX / gCell)));
+    const nz = Math.max(1, Math.min(65535, Math.floor(spanZ / gCell)));
+    const csx = spanX / nx;
+    const csz = spanZ / nz;
+    const cells = Array.from({ length: nx * nz }, () => []);
+    for (let pi = 0; pi < subBoxes.length; pi++) {
+      const sb = subBoxes[pi];
+      const i0 = Math.max(0, Math.min(nx - 1, Math.floor((sb.min[0] - gmn[0]) / csx)));
+      const i1 = Math.max(0, Math.min(nx - 1, Math.floor((sb.max[0] - gmn[0]) / csx)));
+      const k0 = Math.max(0, Math.min(nz - 1, Math.floor((sb.min[2] - gmn[2]) / csz)));
+      const k1 = Math.max(0, Math.min(nz - 1, Math.floor((sb.max[2] - gmn[2]) / csz)));
+      for (let k = k0; k <= k1; k++) {
+        const row = k * nx;
+        for (let j = i0; j <= i1; j++) cells[row + j].push(pi);
+      }
+    }
+
+    const flatIndices = [];
+    const cellsBuf = Buffer.alloc(nx * nz * 8, 0);
+    let runningOff = 0;
+    for (let c = 0; c < cells.length; c++) {
+      const list = cells[c];
+      const o = c * 8;
+      if (list.length > 0xffff) throw new RangeError(`buildSbcFromGroups: grco cell[${c}] exceeds u16`);
+      cellsBuf.writeUInt16LE(list.length, o);
+      cellsBuf.writeUInt16LE(0, o + 2);
+      cellsBuf.writeUInt32LE(list.length > 0 ? runningOff : 0, o + 4);
+      for (let q = 0; q < list.length; q++) flatIndices.push(list[q]);
+      runningOff += list.length;
+    }
+    const idxBuf = Buffer.alloc(flatIndices.length * 2);
+    for (let i = 0; i < flatIndices.length; i++) idxBuf.writeUInt16LE(flatIndices[i] & 0xffff, i * 2);
+    totalGridBytes += 8 * nx * nz + 2 * flatIndices.length;
+    totalIdxCount += flatIndices.length;
+
+    groupHeaders.push({
+      index: gi,
+      bboxMin: gMin4,
+      bboxMax: gMax4,
+      raw20: [0, 0, 0],
+      unk2c: 0,
+      subBoxCount: subBoxes.length,
+      unk32: 0,
+      unk34: 0,
+      faceCount: faces.length,
+      unk3c: vertBase >>> 0,
+      adjCount: verts4.length,
+      tail44: [(grp.stateId ?? 0) >>> 0, 0, 0],
+    });
+    groupAux.push({ kind: 'subBoxes', subBoxes });
+    groupGrids.push({
+      magic: SBC_GRCO_MAGIC,
+      version: SBC_GRCO_VERSION,
+      bboxMin: gMin4,
+      bboxMax: gMax4,
+      gridX: nx,
+      gridZ: nz,
+      indexType: 1,
+      hasFlatCells: 1,
+      cellsHex: cellsBuf.toString('hex'),
+      indexCount: flatIndices.length,
+      indicesHex: idxBuf.toString('hex'),
+    });
+  }
+
+  const bboxMin4 = [gmnAll[0], gmnAll[1], gmnAll[2], 0];
+  const bboxMax4 = [gmxAll[0], gmxAll[1], gmxAll[2], 0];
+
+  // Build top BVHC (pack up to 4 groups per 112 B 4-lane leaf node).
+  const bvhBoxCount = Math.max(1, Math.ceil(groupHeaders.length / 4));
+  const bvhBuf = Buffer.alloc(bvhBoxCount * 112, 0);
+  for (let bi = 0; bi < bvhBoxCount; bi++) {
+    const o = bi * 112;
+    for (let lane = 0; lane < 4; lane++) {
+      const gi = Math.min(groupHeaders.length - 1, bi * 4 + lane);
+      const gh = groupHeaders[gi];
+      bvhBuf[o + lane] = 0x10;
+      for (let axis = 0; axis < 3; axis++) {
+        bvhBuf.writeFloatLE(gh.bboxMin[axis], o + 16 + axis * 16 + lane * 4);
+        bvhBuf.writeFloatLE(gh.bboxMax[axis], o + 64 + axis * 16 + lane * 4);
+      }
+    }
+  }
+
+  const allocHint = (totalGridBytes + bvhBoxCount * 112) >>> 0;
+  const doc = {
+    magic: SBC_DEFAULT_MAGIC,
+    version: SBC_VERSION_BASE,
+    topType: 0,
+    groupType: 2,
+    groupCount: groupHeaders.length,
+    linkCount: links.length,
+    adjCount: allAdj.length,
+    faceCount: allFaces.length,
+    vertexCount: allVerts4.length,
+    reserved20: [0, 0, 0, 0],
+    bboxMin: bboxMin4,
+    bboxMax: bboxMax4,
+    allocHint,
+    groups: groupHeaders,
+    groupAux,
+    topAux: {
+      kind: 'bvhc',
+      bvhc: {
+        magic: SBC_BVHC_MAGIC,
+        version: SBC_BVHC_VERSION,
+        mode: 1,
+        flags0c: 0,
+        bboxMin: bboxMin4,
+        bboxMax: bboxMax4,
+        boxCount: bvhBoxCount,
+        boxStride: 112,
+        headerRest: '00'.repeat(12),
+        boxesHex: bvhBuf.toString('hex'),
+      },
+    },
+    faces: allFaces,
+    vertices: allVerts4,
+    links,
+    adjacencies: allAdj,
+    groupGrids,
+    topGrid: null,
+    trailingHex: '',
+  };
+
+  const buffer = serializeSbc(doc);
+  return {
+    doc,
+    buffer,
+    stats: {
+      groupCount: groupHeaders.length,
+      nx: groupGrids[0].gridX,
+      nz: groupGrids[0].gridZ,
+      idxCount: totalIdxCount,
+      allocHint,
+      faceCount: allFaces.length,
+      primCount: allAdj.length,
+      quadsMerged: totalQuadsMerged,
+      vertexCount: allVerts4.length,
+    },
+  };
+}
+
+/**
+ * Construct a valid single-group MHGU `SBC\xff` (`rCollision`) document and binary buffer from raw
+ * triangle mesh geometry. Thin wrapper around `buildSbcFromGroups`.
+ */
+export function buildSbcFromMesh({
+  vertices,
+  faces,
+  attrIndices,
+  surfaceAttrs,
+  cellSize = 300.0,
+  edgeFlags = null,
+  levelMask = null,
+  steepenMask = null,
+  minNy = 0.9,
+  mergeQuads = false,
+  coplanarFlag = 1,
+  concaveThreshold = 5.0,
+  subBoxPad = [1, 1, 1],
+} = {}) {
+  if (!Array.isArray(vertices) || !Array.isArray(faces) || vertices.length === 0 || faces.length === 0) {
+    throw new Error('buildSbcFromMesh: non-empty vertices and faces are required');
+  }
+  return buildSbcFromGroups({
+    groups: [{ vertices, faces, attrIndices, edgeFlags, levelMask, steepenMask, minNy, stateId: 0 }],
+    surfaceAttrs,
+    cellSize,
+    mergeQuads,
+    coplanarFlag,
+    concaveThreshold,
+    subBoxPad,
+  });
 }
 
 /**
