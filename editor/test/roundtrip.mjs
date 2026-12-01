@@ -1,7 +1,7 @@
 // Offline checks for selected writable fields; input files are never modified.
 // Every probe starts from the original image and checks same-value writes, a valid
 // alternate, the exact writable bytes/bits, and restoration where it is possible.
-// Both item layouts are exercised explicitly as hypotheses, not detected from data.
+// All item layouts are exercised explicitly as hypotheses, not detected from data.
 // This is not coverage of every writer or proof of the real save layout.
 // usage: node editor/test/roundtrip.mjs [samplesDir]   (default MHGU/save-snapshots)
 import fs from 'node:fs';
@@ -278,7 +278,7 @@ for (const f of files) {
       check(false, `${rel} slot${slot.index}: hunterView ${error.message}`);
       continue;
     }
-    for (const layoutName of ['legacy', 'v7']) {
+    for (const layoutName of ['legacy', 'v7', 'v9']) {
       for (const p of probes(view, layoutName)) {
         runProbe(p, `${rel} slot${slot.index} ${layoutName} ${p.name}`, pristine, work, expected, view);
       }

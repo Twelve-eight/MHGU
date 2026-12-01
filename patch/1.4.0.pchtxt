@@ -1,149 +1,175 @@
 @nsobid-FB08F1D20FD1204FE7070672777F869B
 
-# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V7
-# N=2992 (0xBB0). box bitstream 7106B @0x278; presets 24->14 @0x1E3A (2437B block).
-# V7 = V6 + capacity getter + 30 inline capacity + object layout shift 0xAD0.
-# Layout: B 0x240A/0x240C->0x2EDA/0x2EDC; C 0x47FA->0x52CA; D 0x59F2->0x64C2;
-#   heap 0x62F0->0x6DC0; adj 0x62D6->0x6DA6; preset 0x62F4->0x6DC4;
-#   rec 0x631D/1E/20/22->0x6DED/EE/F0/F2; obj 0x72E4->0x7DB4.
-# Lines = flat file offsets (vaddr+0x100), no offset_shift. 0x19B1F4 = known gap.
+# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V9 (30 FULL PAGES)
+# N=3000 (0xBB8). box bitstream 7125B exact @0x278; presets 24->14 @0x1E4D (2418B block, 38B tail).
+# Fixes Issue #1: exact 30x100 full pages (no Page 30 last-8-slots B[0..7] mirror),
+#   B/C/D all 3000-sized (zero V7 R2 overflow), 23 Quest Reward snapshot sites 0x23F0->0x2EE0,
+#   Sort guard skips id==0 / id>=2991 / count<=0 and clamps count<=99 (zero B[] overflow).
+# Layout: A 0x001A (0x2EE0 B); B 0x2EFA/0x2EFC (0x2EE0 B); C 0x5DDA (0x1770 B);
+#   D 0x754A (0xBB8 B + 2B pad); heap 0x8104; adj 0x80EA; preset 0x8108;
+#   rec 0x8131/32/34/36; obj 0x90F8.
+# Migrate vanilla/V7 saves first via tools/migrate-save.html or tools/migrate-save-v7.mjs.
+# Enable ONLY this patch (disable older V7/V8 patches). Lines = flat file offsets (vaddr+0x100).
 @flag print_values
 
 @enabled
-00199044 D62E02E3   // rev-scan2 sentinel
-00199048 AFCB00E3   // rev-scan2 lane bound
-0019904c B13B00E3   // rev-scan2 lane bound
-001990a0 B0CB00E3   // fwd slot-search bound
-001990ec D82E02E3   // rev scan end
-001990fc B02B00E3   // rev scan count
-0019a5f8 B07B00E3   // save serializer N
-0019a668 B05B00E3   // save deserializer N
-003e8b10 B01B00E3   // runtime clear loop N
-0019a648 852900E3   // preset block write len 2437
-0019a6c0 852900E3   // preset block read len 2437
+00199044 F62E02E3   // rev-scan2 sentinel &A[2999].id
+00199048 B7CB00E3   // rev-scan2 lane bound N-1=2999
+0019904c B93B00E3   // rev-scan2 lane bound N+1=3001
+001990a0 B8CB00E3   // fwd slot-search bound N=3000
+001990ec F82E02E3   // rev scan end &A[2999].count
+001990fc B82B00E3   // rev scan count N=3000
+0019a5f8 B87B00E3   // save serializer N=3000
+0019a668 B85B00E3   // save deserializer N=3000
+003e8b10 B81B00E3   // runtime clear loop N=3000
+0019a648 722900E3   // preset block write len 2418 (0x972)
+0019a6c0 722900E3   // preset block read len 2418 (0x972)
 0019ac04 0E005CE3   // preset bound excl 14
 0019ac4c 0D0051E3   // preset bound incl 13
 0019acb0 0E0051E3   // preset bound excl 14
 0019accc 0E0051E3   // preset bound excl 14
 0019ace8 0D0051E3   // preset bound incl 13
-0019a9e4 C00E02E3   // heap alloc 0x2EC0
-0019a9f4 C02E02E3   // heap copy 0x2EC0
-0019ab44 C02E02E3   // heap copy 0x2EC0
-0019ab90 C00E02E3   // heap alloc 0x2EC0
-0019ab9c C02E02E3   // heap copy 0x2EC0
-0019abb4 C02E02E3   // heap copy 0x2EC0
-00199004 B00B00E3   // capacity getter -> 0xBB0
+0019a9e4 E00E02E3   // heap alloc 0x2EE0
+0019a9f4 E02E02E3   // heap copy 0x2EE0
+0019ab44 E02E02E3   // heap copy 0x2EE0
+0019ab90 E00E02E3   // heap alloc 0x2EE0
+0019ab9c E02E02E3   // heap copy 0x2EE0
+0019abb4 E02E02E3   // heap copy 0x2EE0
+00199004 B80B00E3   // capacity getter -> 0xBB8 (3000)
 00199008 1EFF2FE1   // bx lr
-00198f74 B00B00E3   // inline capacity
-00199038 B00B00E3   // inline capacity
-001991bc B00B00E3   // inline capacity
-00199274 B00B00E3   // inline capacity
-0019935c B00B00E3   // inline capacity
-001993d8 B00B00E3   // inline capacity
-0019951c B00B00E3   // inline capacity
-001995f0 B00B00E3   // inline capacity
-00199718 B00B00E3   // inline capacity
-001997a0 B00B00E3   // inline capacity
-00199818 B00B00E3   // inline capacity
-0019990c B00B00E3   // inline capacity
-00199a00 B00B00E3   // inline capacity
-00199a98 B00B00E3   // inline capacity
-00199b10 B00B00E3   // inline capacity
-00199bc8 B00B00E3   // inline capacity
-00199c68 B00B00E3   // inline capacity
-00199cec B00B00E3   // inline capacity
-00199ee8 B00B00E3   // inline capacity
-00199f40 B00B00E3   // inline capacity
-0019a034 B00B00E3   // inline capacity
-0019a09c B00B00E3   // inline capacity
-0019a120 B00B00E3   // inline capacity
-0019a2d8 B00B00E3   // inline capacity
-0019a348 B00B00E3   // inline capacity
-0019a3c0 B00B00E3   // inline capacity
-0019a448 B00B00E3   // inline capacity
-0019a4f0 B00B00E3   // inline capacity
-0019a564 B00B00E3   // inline capacity
-0019b0c0 B00B00E3   // inline capacity
-00199d10 DAEE02E3   // shift #0x240a->#0x2eda
-00199d9c DA0E02E3   // shift #0x240a->#0x2eda
-00199e84 DA0E02E3   // shift #0x240a->#0x2eda
-00199c20 DC0E02E3   // shift #0x240c->#0x2edc
-00199d00 DCCE02E3   // shift #0x240c->#0x2edc
-00198f88 B01205E3   // shift #0x47e0->#0x52b0
-00199c04 CA0205E3   // shift #0x47fa->#0x52ca
-00198d00 A81406E3   // shift #0x59d8->#0x64a8
-00198d98 A81406E3   // shift #0x59d8->#0x64a8
-00199fec C20406E3   // shift #0x59f2->#0x64c2
-0019a054 C20406E3   // shift #0x59f2->#0x64c2
-0019a0bc C20406E3   // shift #0x59f2->#0x64c2
-0019a21c C21406E3   // shift #0x59f2->#0x64c2
-0019a2f8 C20406E3   // shift #0x59f2->#0x64c2
-0019a368 C20406E3   // shift #0x59f2->#0x64c2
-0019a3e0 C20406E3   // shift #0x59f2->#0x64c2
-0019a468 C20406E3   // shift #0x59f2->#0x64c2
-0019a514 C20406E3   // shift #0x59f2->#0x64c2
-0019a5e0 C21406E3   // shift #0x59f2->#0x64c2
-00716b28 C22406E3   // shift #0x59f2->#0x64c2
-00717488 C22406E3   // shift #0x59f2->#0x64c2
-0071c08c C23406E3   // shift #0x59f2->#0x64c2
-0071c794 C23406E3   // shift #0x59f2->#0x64c2
-0019a9fc A61D06E3   // shift #0x62d6->#0x6da6
-00198ce8 C01D06E3   // shift #0x62f0->#0x6dc0
-00198d80 C01D06E3   // shift #0x62f0->#0x6dc0
-00198de4 C00D06E3   // shift #0x62f0->#0x6dc0
-00198e40 C00D06E3   // shift #0x62f0->#0x6dc0
-0019a9ec C01D06E3   // shift #0x62f0->#0x6dc0
-0019ab98 C01D06E3   // shift #0x62f0->#0x6dc0
-0019abb0 C01D06E3   // shift #0x62f0->#0x6dc0
-0019abcc C00D06E3   // shift #0x62f0->#0x6dc0
-0019a644 C40D06E3   // shift #0x62f4->#0x6dc4
-0019a6bc C40D06E3   // shift #0x62f4->#0x6dc4
-0019a7d4 C40D06E3   // shift #0x62f4->#0x6dc4
-0019a97c C40D06E3   // shift #0x62f4->#0x6dc4
-0019ac7c C40D06E3   // shift #0x62f4->#0x6dc4
-0019acac C43D06E3   // shift #0x62f4->#0x6dc4
-0019acc8 C43D06E3   // shift #0x62f4->#0x6dc4
-0019b29c C40D06E3   // shift #0x62f4->#0x6dc4
-0019b318 C40D06E3   // shift #0x62f4->#0x6dc4
-0019b370 C40D06E3   // shift #0x62f4->#0x6dc4
-0019b470 C41D06E3   // shift #0x62f4->#0x6dc4
-00198f98 ED0D06E3   // shift #0x631d->#0x6ded
-0019a880 ED0D06E3   // shift #0x631d->#0x6ded
-0019a990 ED0D06E3   // shift #0x631d->#0x6ded
-0019b3cc ED2D06E3   // shift #0x631d->#0x6ded
-0019b41c ED2D06E3   // shift #0x631d->#0x6ded
-0019acfc EE9D06E3   // shift #0x631e->#0x6dee
-0019b198 EE9D06E3   // shift #0x631e->#0x6dee
-0019b32c EE1D06E3   // shift #0x631e->#0x6dee
-0019b384 EE1D06E3   // shift #0x631e->#0x6dee
-0019b3dc EE2D06E3   // shift #0x631e->#0x6dee
-0019b42c EE2D06E3   // shift #0x631e->#0x6dee
-0019a750 F00D06E3   // shift #0x6320->#0x6df0
-0019a910 F01D06E3   // shift #0x6320->#0x6df0
-0019abec F01D06E3   // shift #0x6320->#0x6df0
-0019af8c F00D06E3   // shift #0x6320->#0x6df0
-0019b228 F01D06E3   // shift #0x6320->#0x6df0
-00198cd4 B41D07E3   // shift #0x72e4->#0x7db4
-0019b578 B43D07E3   // shift #0x72e4->#0x7db4
-003d935c B40D07E3   // shift #0x72e4->#0x7db4
-005b817c DA2E02E3   // shift #0x240a->#0x2eda B page base UI
-005b8184 C23406E3   // shift #0x59f2->#0x64c2 D page base UI
-0019ad08 F20D06E3   // shift #0x6322->#0x6df2 rec+0x2E applyPreset
+00198f74 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199038 B80B00E3   // inline capacity -> 0xBB8 (3000)
+001991bc B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199274 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019935c B80B00E3   // inline capacity -> 0xBB8 (3000)
+001993d8 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019951c B80B00E3   // inline capacity -> 0xBB8 (3000)
+001995f0 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199718 B80B00E3   // inline capacity -> 0xBB8 (3000)
+001997a0 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199818 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019990c B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199a00 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199a98 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199b10 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199bc8 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199c68 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199cec B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199ee8 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199f40 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a034 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a09c B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a120 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a2d8 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a348 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a3c0 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a448 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a4f0 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019a564 B80B00E3   // inline capacity -> 0xBB8 (3000)
+0019b0c0 B80B00E3   // inline capacity -> 0xBB8 (3000)
+00199d10 FAEE02E3   // shift #0x240a->#0x2efa
+00199d9c FA0E02E3   // shift #0x240a->#0x2efa
+00199e84 FA0E02E3   // shift #0x240a->#0x2efa
+00199c20 FC0E02E3   // shift #0x240c->#0x2efc
+00199d00 FCCE02E3   // shift #0x240c->#0x2efc
+00198f88 C01D05E3   // shift #0x47e0->#0x5dc0
+00199c04 DA0D05E3   // shift #0x47fa->#0x5dda
+00198d00 301507E3   // shift #0x59d8->#0x7530
+00198d98 301507E3   // shift #0x59d8->#0x7530
+00199fec 4A0507E3   // shift #0x59f2->#0x754a
+0019a054 4A0507E3   // shift #0x59f2->#0x754a
+0019a0bc 4A0507E3   // shift #0x59f2->#0x754a
+0019a21c 4A1507E3   // shift #0x59f2->#0x754a
+0019a2f8 4A0507E3   // shift #0x59f2->#0x754a
+0019a368 4A0507E3   // shift #0x59f2->#0x754a
+0019a3e0 4A0507E3   // shift #0x59f2->#0x754a
+0019a468 4A0507E3   // shift #0x59f2->#0x754a
+0019a514 4A0507E3   // shift #0x59f2->#0x754a
+0019a5e0 4A1507E3   // shift #0x59f2->#0x754a
+00716b28 4A2507E3   // shift #0x59f2->#0x754a
+00717488 4A2507E3   // shift #0x59f2->#0x754a
+0071c08c 4A3507E3   // shift #0x59f2->#0x754a
+0071c794 4A3507E3   // shift #0x59f2->#0x754a
+0019a9fc EA1008E3   // shift #0x62d6->#0x80ea
+00198ce8 041108E3   // shift #0x62f0->#0x8104
+00198d80 041108E3   // shift #0x62f0->#0x8104
+00198de4 040108E3   // shift #0x62f0->#0x8104
+00198e40 040108E3   // shift #0x62f0->#0x8104
+0019a9ec 041108E3   // shift #0x62f0->#0x8104
+0019ab98 041108E3   // shift #0x62f0->#0x8104
+0019abb0 041108E3   // shift #0x62f0->#0x8104
+0019abcc 040108E3   // shift #0x62f0->#0x8104
+0019a644 080108E3   // shift #0x62f4->#0x8108
+0019a6bc 080108E3   // shift #0x62f4->#0x8108
+0019a7d4 080108E3   // shift #0x62f4->#0x8108
+0019a97c 080108E3   // shift #0x62f4->#0x8108
+0019ac7c 080108E3   // shift #0x62f4->#0x8108
+0019acac 083108E3   // shift #0x62f4->#0x8108
+0019acc8 083108E3   // shift #0x62f4->#0x8108
+0019b29c 080108E3   // shift #0x62f4->#0x8108
+0019b318 080108E3   // shift #0x62f4->#0x8108
+0019b370 080108E3   // shift #0x62f4->#0x8108
+0019b470 081108E3   // shift #0x62f4->#0x8108
+00198f98 310108E3   // shift #0x631d->#0x8131
+0019a880 310108E3   // shift #0x631d->#0x8131
+0019a990 310108E3   // shift #0x631d->#0x8131
+0019b3cc 312108E3   // shift #0x631d->#0x8131
+0019b41c 312108E3   // shift #0x631d->#0x8131
+0019acfc 329108E3   // shift #0x631e->#0x8132
+0019b198 329108E3   // shift #0x631e->#0x8132
+0019b32c 321108E3   // shift #0x631e->#0x8132
+0019b384 321108E3   // shift #0x631e->#0x8132
+0019b3dc 322108E3   // shift #0x631e->#0x8132
+0019b42c 322108E3   // shift #0x631e->#0x8132
+0019a750 340108E3   // shift #0x6320->#0x8134
+0019a910 341108E3   // shift #0x6320->#0x8134
+0019abec 341108E3   // shift #0x6320->#0x8134
+0019af8c 340108E3   // shift #0x6320->#0x8134
+0019b228 341108E3   // shift #0x6320->#0x8134
+00198cd4 F81009E3   // shift #0x72e4->#0x90f8
+0019b578 F83009E3   // shift #0x72e4->#0x90f8
+003d935c F80009E3   // shift #0x72e4->#0x90f8
+005b817c FA2E02E3   // shift #0x240a->#0x2efa B page base UI
+005b8184 4A3507E3   // shift #0x59f2->#0x754a D page base UI
+0019ad08 360108E3   // shift #0x6322->#0x8136 rec+0x2E applyPreset
 0019a900 0D0051E3   // preset guard r1<14
 0019a94c 0D0051E3   // preset guard r1<14
 0019b21c 0D0054E3   // preset guard r4<14
 0019b460 0D0051E3   // preset guard r1<14
-00199cb8 000050E3   // sort guard: cmp r0, #0 (skip id==0 ghost entries)
-00199cbc 0700000A   // sort guard: beq 0x199ce0
-00199cc0 AF1B00E3   // sort guard: movw r1, #0xbaf (2991)
-00199cc4 010050E1   // sort guard: cmp r0, r1 (skip id>=2991 stack OOB)
-00199cc8 0400002A   // sort guard: bcs 0x199ce0
-00199ccc 000052E3   // sort guard: cmp r2, #0 (skip count<=0)
-00199cd0 020000DA   // sort guard: ble 0x199ce0
-00199cd4 001198E7   // sort guard: ldr r1, [r8, r0, lsl #2]
-00199cd8 021081E0   // sort guard: add r1, r1, r2
-00199cdc 001188E7   // sort guard: str r1, [r8, r0, lsl #2]
-00199ce0 016086E2   // sort guard: add r6, r6, #1
-00199ce4 044084E2   // sort guard: add r4, r4, #4
-00199ce8 0000A0E1   // sort guard: nop
+00199cb8 011040E2   // sort guard: sub r1, r0, #1
+00199cbc AD3B00E3   // sort guard: movw r3, #0xbad (2989)
+00199cc0 030051E1   // sort guard: cmp r1, r3 (skip id==0 or id>=2991)
+00199cc4 0600008A   // sort guard: bhi 0x199be4
+00199cc8 000052E3   // sort guard: cmp r2, #0 (skip count<=0)
+00199ccc 040000DA   // sort guard: ble 0x199be4
+00199cd0 630052E3   // sort guard: cmp r2, #99
+00199cd4 6320A0C3   // sort guard: movgt r2, #99
+00199cd8 001198E7   // sort guard: ldr r1, [r8, r0, lsl #2]
+00199cdc 021081E0   // sort guard: add r1, r1, r2
+00199ce0 001188E7   // sort guard: str r1, [r8, r0, lsl #2]
+00199ce4 016086E2   // sort guard: add r6, r6, #1
+00199ce8 044084E2   // sort guard: add r4, r4, #4
+00667ed8 E01E02E3   // quest reward boxBackup1 alloc 0x2EE0
+00667ee8 E02E02E3   // quest reward boxBackup1 copy 0x2EE0
+00667f0c E01E02E3   // quest reward boxBackup2 alloc 0x2EE0
+00667f18 E02E02E3   // quest reward boxBackup2 copy 0x2EE0
+00667ff4 E01E02E3   // quest reward ctor2 boxBackup1 alloc 0x2EE0
+00668004 E02E02E3   // quest reward ctor2 boxBackup1 copy 0x2EE0
+00668028 E01E02E3   // quest reward ctor2 boxBackup2 alloc 0x2EE0
+00668034 E02E02E3   // quest reward ctor2 boxBackup2 copy 0x2EE0
+006680a8 E02E02E3   // quest reward dtor restore boxBackup1 0x2EE0
+006685b4 E02E02E3   // quest reward fn6684a0 restore boxBackup2 0x2EE0
+0066861c E02E02E3   // quest reward fn6684a0 restore boxBackup1 0x2EE0
+006686d8 E02E02E3   // quest reward fn6684a0 restore boxBackup1 #2 0x2EE0
+00668754 E02E02E3   // quest reward fn6684a0 save boxBackup2 0x2EE0
+006687e8 E02E02E3   // quest reward fn668680 restore boxBackup2 0x2EE0
+00668b28 E02E02E3   // quest reward fn668680 restore boxBackup1 0x2EE0
+00668d28 E02E02E3   // quest reward fn668c00 restore boxBackup2 0x2EE0
+00668d6c E02E02E3   // quest reward fn668c00 restore boxBackup1 0x2EE0
+00669020 E02E02E3   // quest reward fn668f00 restore boxBackup1 0x2EE0
+00669088 E02E02E3   // quest reward fn668f00 save boxBackup2 0x2EE0
+006692e4 E02E02E3   // quest reward fn6691c0 restore boxBackup2 0x2EE0
+00669334 E02E02E3   // quest reward fn6691c0 restore boxBackup1 0x2EE0
+0066a354 E02E02E3   // quest reward fn66a240 restore boxBackup2 0x2EE0
+0066a378 E02E02E3   // quest reward fn66a240 restore boxBackup1 0x2EE0
 @stop

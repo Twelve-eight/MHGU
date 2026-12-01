@@ -7,10 +7,10 @@
 // `hunterView(file, slotIndex)`; the file offset of a field is `view.base + char_off`.
 // The same functions work on a `system` slot and on a bare `.hnt` block.
 //
-// Layout rule (BOX-01, G-06): the item box exists in two layouts and no byte-level
+// Layout rule (BOX-01, G-06): the item box exists in three layouts and no byte-level
 // discriminator is documented. Every item-box and item-preset function therefore takes an
-// explicit `layout` argument ("legacy" or "v7"). This module never guesses a layout and
-// never mixes byte lengths from the two layouts.
+// explicit `layout` argument ("legacy", "v7", or "v9"). This module never guesses a layout
+// and never mixes byte lengths from different layouts.
 //
 // Read-only regions (no writer is exported for them, by spec):
 //   - item preset bodies, 128 B (ITSET-05, MN-07);
@@ -43,31 +43,34 @@ const SLOT_MASK = 0x7ffff;
 export const ITEM_BOX_BASE = 632;
 
 /**
- * The two documented layouts (BOX-01). Byte lengths are ceil(slotCount * 19 / 8):
- * legacy 2300 slots -> 5463 B, V7 2992 slots -> 7106 B (INV-01).
+ * The three documented layouts (BOX-01). Byte lengths are ceil(slotCount * 19 / 8):
+ * legacy 2300 slots -> 5463 B, V7 2992 slots -> 7106 B, V9 3000 slots -> 7125 B (INV-01).
  *
  * Region closure (INV-02): 632 + 5463 = 6095 = legacy preset start;
- * 632 + 7106 = 7738 = V7 preset start; 6095 + 24 * 170 = 7738 + 14 * 170 + 57 = 10175,
- * which is the pouch start. The V7 57 B dead zone 10118..10174 is padding (MN-13).
+ * 632 + 7106 = 7738 = V7 preset start; 632 + 7125 = 7757 = V9 preset start;
+ * 6095 + 24 * 170 = 7738 + 14 * 170 + 57 = 7757 + 14 * 170 + 38 = 10175,
+ * which is the pouch start. The V7 57 B dead zone (10118..10174) and V9 38 B dead zone
+ * (10137..10174) are padding (MN-13).
  */
 export const ITEM_BOX_LAYOUTS = Object.freeze({
   legacy: Object.freeze({ slotCount: 2300, bitstreamBytes: 5463, presetStart: 6095, presetCount: 24 }),
-  v7: Object.freeze({ slotCount: 2992, bitstreamBytes: 7106, presetStart: 7738, presetCount: 14 })
+  v7: Object.freeze({ slotCount: 2992, bitstreamBytes: 7106, presetStart: 7738, presetCount: 14 }),
+  v9: Object.freeze({ slotCount: 3000, bitstreamBytes: 7125, presetStart: 7757, presetCount: 14 })
 });
 
 /**
  * Returns the frozen layout descriptor for an explicit layout name.
- * @param {"legacy"|"v7"} layout
+ * @param {"legacy"|"v7"|"v9"} layout
  * @returns {{slotCount:number, bitstreamBytes:number, presetStart:number, presetCount:number}}
  */
 export function itemBoxInfo(layout) {
-  if (layout === "legacy" || layout === "v7") return ITEM_BOX_LAYOUTS[layout];
-  throw new TypeError(`layout must be "legacy" or "v7", got ${String(layout)} (BOX-01/G-06: never guess the layout)`);
+  if (layout === "legacy" || layout === "v7" || layout === "v9") return ITEM_BOX_LAYOUTS[layout];
+  throw new TypeError(`layout must be "legacy", "v7", or "v9", got ${String(layout)} (BOX-01/G-06: never guess the layout)`);
 }
 
 /**
- * Number of item-box slots of the given layout (BOX-03): 2300 legacy, 2992 V7.
- * @param {"legacy"|"v7"} layout
+ * Number of item-box slots of the given layout (BOX-03): 2300 legacy, 2992 V7, 3000 V9.
+ * @param {"legacy"|"v7"|"v9"} layout
  * @returns {number}
  */
 export function itemBoxSlotCount(layout) {
@@ -77,7 +80,7 @@ export function itemBoxSlotCount(layout) {
 /**
  * Reads one item-box slot (BOX-04, BOX-05: forward order, file slot k = UI slot k).
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout explicit layout, never guessed
+ * @param {"legacy"|"v7"|"v9"} layout explicit layout, never guessed
  * @param {number} index 0..slotCount-1
  * @returns {{id:number, count:number, used:boolean, valid:boolean}}
  *   `used` is BOX-08 (`id !== 0 || count !== 0`); `valid` is false for values outside the
@@ -93,7 +96,7 @@ export function readItemBoxSlot(view, layout, index) {
 /**
  * Reads the whole item-box bitstream.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
+ * @param {"legacy"|"v7"|"v9"} layout
  * @returns {Array<{id:number, count:number, used:boolean, valid:boolean}>}
  */
 export function readItemBox(view, layout) {
@@ -108,9 +111,9 @@ export function readItemBox(view, layout) {
 /**
  * Writes one item-box slot as a single 19-bit read-modify-write (BOX-04, INV-04, MN-04).
  * Slot indices >= 2300 are rejected on the legacy layout because those bytes are the item
- * preset block there (BOX-09, MN-02); passing the V7 layout is the only way to reach them.
+ * preset block there (BOX-09, MN-02); passing the V7 or V9 layout is the only way to reach them.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout explicit layout, confirmed by the caller
+ * @param {"legacy"|"v7"|"v9"} layout explicit layout, confirmed by the caller
  * @param {number} index 0..slotCount-1
  * @param {{id:number, count:number}} value id 0 or 1..2990, count 0 (empty) or 1..99
  * @returns {void}
@@ -188,7 +191,7 @@ export function writePouchSlot(view, index, value) {
  * The game shows `id 0, count > 0` ("ghost") as an empty cell but sorts it as the lowest id,
  * so a box sort packs ghosts into the first cells. Other editors are known to leave them.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout explicit layout, never guessed
+ * @param {"legacy"|"v7"|"v9"} layout explicit layout, never guessed
  * @returns {Array<{area:"box"|"pouch", index:number, id:number, count:number,
  *   kind:"ghost"|"zero-count"|"out-of-range"}>} empty when the slot data is clean
  */
@@ -213,7 +216,7 @@ export function findInvalidItemSlots(view, layout) {
  * Only those slots' 19-bit fields change. Slots whose id or count is out of range are left
  * alone: their intended value is unknown and they need a manual decision.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
+ * @param {"legacy"|"v7"|"v9"} layout
  * @returns {number} number of slots cleared
  */
 export function clearInvalidItemSlots(view, layout) {
@@ -302,7 +305,8 @@ function checkSlotValue(value) {
 
 // ---------------------------------------------------------------------------
 // F. Item set presets (ITSET-01..ITSET-07), legacy char_off 6095..10174,
-//    V7 char_off 7738..10174 (14 records + 57 B dead zone)
+//    V7 char_off 7738..10174 (14 records + 57 B dead zone),
+//    V9 char_off 7757..10174 (14 records + 38 B dead zone)
 // ---------------------------------------------------------------------------
 
 /** Preset name width (ITSET-04, INV-07): 42 B, UTF-8, NUL padded, no NUL when full. */
@@ -318,8 +322,8 @@ export const ITEM_PRESET_RECORD_SIZE = 170;
  * Reads the name of one item set preset. The name is bounded at 42 B and does not require a
  * NUL terminator (INV-07); decoding stops at the first NUL and never reads past the field.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
- * @param {number} index 0..23 (legacy) or 0..13 (V7) (ITSET-06)
+ * @param {"legacy"|"v7"|"v9"} layout
+ * @param {number} index 0..23 (legacy) or 0..13 (V7/V9) (ITSET-06)
  * @returns {string}
  */
 export function readItemPresetName(view, layout, index) {
@@ -335,8 +339,8 @@ export function readItemPresetName(view, layout, index) {
  * code-point boundary, never in the middle of a multi-byte sequence; the returned byte count
  * lets the caller detect truncation. No byte outside the 42 B name field is changed.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
- * @param {number} index 0..23 (legacy) or 0..13 (V7)
+ * @param {"legacy"|"v7"|"v9"} layout
+ * @param {number} index 0..23 (legacy) or 0..13 (V7/V9)
  * @param {string} name UTF-8 name; U+0000 is rejected because it would read back truncated
  * @returns {number} number of bytes written (0..42)
  * @throws {RangeError|TypeError} on a bad index, a non-string name or U+0000 in the name
@@ -366,8 +370,8 @@ export function writeItemPresetName(view, layout, index, name) {
  * (`[INFERENCE]`, G-01), so this module exposes it read-only: no writer exists (MN-07).
  * The returned Uint8Array is a copy, not a view into the save.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
- * @param {number} index 0..23 (legacy) or 0..13 (V7)
+ * @param {"legacy"|"v7"|"v9"} layout
+ * @param {number} index 0..23 (legacy) or 0..13 (V7/V9)
  * @returns {Uint8Array}
  */
 export function readItemPresetBody(view, layout, index) {
@@ -383,7 +387,7 @@ export function readItemPresetBody(view, layout, index) {
 /**
  * Reads one item set preset: name plus a read-only copy of the body.
  * @param {{u8: Uint8Array, base: number}} view
- * @param {"legacy"|"v7"} layout
+ * @param {"legacy"|"v7"|"v9"} layout
  * @param {number} index
  * @returns {{index:number, name:string, body:Uint8Array}}
  */
@@ -984,11 +988,11 @@ function fitUtf8(name, max) {
 // SPEC GAPS: items that spec 02 leaves open; each is handled conservatively here, never
 // stubbed, and must be revisited when the spec closes the gap:
 //
-// 1. G-06 (layout discriminator): no byte-level test distinguishes legacy from V7. Every
+// 1. G-06 (layout discriminator): no byte-level test distinguishes legacy, V7, and V9. Every
 //    item-box and item-preset function requires an explicit `layout`; no default, no probe.
 // 2. G-01 (item preset body, 128 B): undecoded. `readItemPresetBody` returns a copy and no
 //    body writer is exported (MN-07).
-// 3. G-06/MN-02 (overlap region): slots >= 2300 exist only in the V7 layout; on legacy the
+// 3. G-06/MN-02 (overlap region): slots >= 2300 exist only in the V7/V9 layouts; on legacy the
 //    index check rejects them, so those bytes (preset records there) are never touched.
 // 4. G-13 (id 2991): reads surface it as invalid (valid === false), writes reject it.
 // 5. G-12 (count > 99): reads surface it as invalid, writes reject it.

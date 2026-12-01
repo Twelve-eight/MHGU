@@ -8,18 +8,21 @@
 
 ## 一、面向玩家（For Players）—— 可用成果与风险边界
 
-### 1. 道具箱扩容补丁 V7 / V8（实验性）
+### 1. 道具箱扩容补丁 V9（30 满页 / 3,000 槽）
 
-- **补丁入口**：[patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（V7 主线）/ [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)（V8 辅助表扩容实验分支）
-- **核心改动**：将原版 `2,300` 格（23 页，`0x8FC`）道具箱扩容至 **`2,992` 格（30 页，`0xBB0`）**，道具预设上限由 24 组调整为 14 组。V7 通过 123 行 ARM32 补丁将内部结构偏移整体后移 `+0xAD0`（对象总长由 `0x72E4` 增至 `0x7DB4`），并在排序累加循环（`0x199cb8..0x199ce8`）内置 `1 <= item_id < 2991 && count > 0` 越界拦截，防止非法 ID 写穿栈缓冲或产生幽灵条目。
-- **原版存档无损迁移工具**：直接用原版存档加载 V7/V8 后点击排序（Sort）会把旧预设区解码为第 24–30 页幻影道具。启用前请先备份原存档，再使用迁移脚本生成隔离测试副本：
+- **补丁入口**：[patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（V9 主线，159 行 ARM32 补丁；旧 V8 归档于 [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)，严禁叠加启用）
+- **核心改动**：将原版 `2,300` 格（23 页，`0x8FC`）道具箱扩容至 **整 30 页 `3,000` 格（`0xBB8`）**、道具预设由 24 组调整为 14 组。V9 彻底解决了 Issue #1 的全部底层根因：
+  - `3000 = 30 × 100` 满页对齐，根治 V7/V8 第 30 页末 8 格（`A[2992..2999]`）物理重叠 `B[0..7]` 的镜像 Bug；
+  - `A/B/C/D` 全部扩至 `3,000` 条（对象长 `0x90F8`），彻底消除 V7 `R2` 写穿 `heap_ptr` 与预设区；
+  - 修补任务报酬结算界面（`0x667DC0..0x66A278`）23 处遗漏的 `0x23F0 → 0x2EE0` 道具箱快照；
+  - 排序累加守卫（`0x199cb8..0x199ce8`）拦截 `id == 0`、`id >= 2991`、`count <= 0` 并钳位 `count <= 99`，数学上保证排序输出不超过 `3,000` 堆叠。
+- **零命令行浏览器一键迁移工具（推荐）**：直接用原版存档加载 V9 后点 Sort 会把旧预设区解码为第 24–30 页幻影道具。启用前请先备份原版 `system`，双击打开 [tools/migrate-save.html](tools/migrate-save.html)（无需安装 Node.js）一键迁移并下载 `system`；也支持命令行脚本（同时支持旧 V7/V8 `2992` 槽无损升至 V9 `3000` 槽）：
 
   ```bash
   node tools/migrate-save-v7.mjs <备份的system或.hnt> --out <迁移后的system或.hnt>
   ```
 
-  该脚本完整保留前 2,300 格道具与前 14 组预设，并将第 24–30 页与尾部填充清零。
-- **使用前必读**：V7 仍存在已记录的辅助表容量不足与预设互拷边界问题（`0x19B1F4`），V8 与 PC 导出版的 [forge/itembox-v7/](forge/itembox-v7/README.md) 实验插件亦未完成完整实机验收。**当前不推荐普通玩家在唯一主存档上启用**；完整安装路径、环境区分与风险清单请参阅 [patch/INSTALL.md](patch/INSTALL.md)。
+- **离线验证与边界**：已通过真实 ARM32 指令仿真（[tools/verify-v9-patch.mjs](tools/verify-v9-patch.mjs) `10/10 PASS`）与迁移自测闭环；尚未完成真机/Eden 完整实机回归，**请务必保留原版备份并在副本上测试**；完整安装步骤与残余边界（`0x19B1F4` 预设互换仅持久化前 14 组）见 [patch/INSTALL.md](patch/INSTALL.md)。
 
 ### 2. 跨平台网页存档编辑器
 
@@ -28,9 +31,9 @@
 - **核心特性**：
   - 仅在浏览器内存中修改副本并下载 `.edited` 文件，不自动覆盖原文件、不上传数据；
   - 支持完整 `system` 容器（`5,159,100 B`，无校验和）与单槽裸块 `.hnt`（`1,177,760 B`）解析；
-  - 需按文件实际来源手动选择布局（`legacy` 2,300 槽 / 24 预设，或 `v7` 2,992 槽 / 14 预设）；
+  - 需按文件实际来源手动选择布局（`legacy` 2,300 槽 / 24 预设、`v7` 2,992 槽 / 14 预设，或 `v9` 3,000 槽 / 14 预设）；
   - 支持道具箱分页编辑、幽灵槽/零数量槽/越界槽扫描清理，以及猎人名字单行控制字符与 UTF-8 码点边界净化与安全写回。
-- **注意**：当前尚未完成模拟器真实导出/回读全闭环验收，仅用于备份副本实验，不可替代原版与 V7 之间的存档格式转换。
+- **注意**：当前尚未完成模拟器真实导出/回读全闭环验收，仅用于备份副本实验，不可替代原版、V7 与 V9 之间的存档格式转换。
 
 ### 3. 战斗与怪物深度机制百科
 
@@ -44,13 +47,13 @@
 
 ---
 
-## 二、项目全局开发进度矩阵（截至 2026-11-28）
+## 二、项目全局开发进度矩阵（截至 2026-12-01）
 
 以下指标区分「无需游戏镜像即可从仓库复算」与「依赖私有快照/数据库/镜像」两类，未达成目标与未完成项均如实标注：
 
 | 板块 | 当前进度与已证实指标 `[C]` | 验证状态与主要缺口 | 权威依据 |
 |---|---|---|---|
-| **道具箱扩容（V7 / V8）** | `2,300 -> 2,992` 格（30 页），123 行 ARM32 补丁与 `migrate-save-v7.mjs` 离线就绪，排序越界守卫已合入 | **部分验证**：OpenGL 加载 123 行补丁通过；缺游戏内 30 页开箱/排序/保存实机验收，存在辅助表与预设拷贝已知边界 | [patch/INSTALL.md](patch/INSTALL.md)、[DEVELOP.md](DEVELOP.md) |
+| **道具箱扩容（V9 30 满页）** | `2,300 -> 3,000` 格（整 30 页 × 100），159 行 ARM32 补丁（含全扩 `A/B/C/D`、23 处报酬快照与排序守卫+数量钳位）、离线 ARM32 仿真 `verify-v9-patch.mjs`、`migrate-save.html` 与 `migrate-save-v7.mjs` 离线闭环 | **离线仿真全绿，待实机回归**：ARM32 机器码仿真与存档往返全通过；仍缺 Eden/Switch 实机 30 页开箱/排序/任务结算/重载实测 | [patch/INSTALL.md](patch/INSTALL.md)、[docs/patches/issue1-sort-rootcause-20261124.md](docs/patches/issue1-sort-rootcause-20261124.md) |
 | **网页存档编辑器** | `system`（`5,159,100 B`）/ `.hnt`（`1,177,760 B`）解析、4 项离线安全/边界测试与 `roundtrip.mjs` 就绪 | **部分验证**：浏览器内存编辑与合成单元测试通过；缺真实模拟器存档导入/导出回读实机闭环 | [editor/README.md](editor/README.md)、[DEVELOP.md](DEVELOP.md) |
 | **存档字节布局映射** | `.hnt` 猎人块 **87.8%** 结构级（`226,754 B` 成员层 100% + `950,374 B` 尾部透传缓存约 85%）、**~14.9%** 字段级（~175 KB） | **需私有快照复算**：基于私有存档快照测算（`tools/mhgu/mon/size-final.mjs`），无法直接从克隆仓库重算 | [docs/save-layout/coverage-map.md](docs/save-layout/coverage-map.md)、[docs/PROGRESS.md](docs/PROGRESS.md) |
 | **ARM32 代码地图** | `.text` 共 **`52,692` 个函数 / `5,228,277` 条指令**（由 `23,885` 区域重切），识别 **`3,201` 个类** | **可无镜像核验分母**：追踪文件 `docs/data/functions-retile.csv.gz` 与 `docs/data/class-inventory.tsv` | [docs/analysis/code/inventory/RETILE.md](docs/analysis/code/inventory/RETILE.md) |
@@ -81,7 +84,7 @@
 
 | 路径 | 职责与内容 |
 |---|---|
-| [patch/](patch/INSTALL.md) | 模拟器用实验性道具箱扩容补丁（`1.4.0.pchtxt` 为 V7 主线，`experimental-v8/1.4.0.pchtxt` 为 V8 实验分支）；不适用于原生 PC 导出版，未提供或验证实机安装步骤 |
+| [patch/](patch/INSTALL.md) | 模拟器用道具箱扩容补丁（`1.4.0.pchtxt` 为 V9 3000 槽主线，`experimental-v8/1.4.0.pchtxt` 为旧 V8 归档）；不适用于原生 PC 导出版，未提供或验证实机安装步骤 |
 | [editor/](editor/README.md) | 跨平台网页存档编辑器源码（`core/` 解析写入、`ui/` 界面、`help/` 字段说明、`test/` 单元与往返测试） |
 | [forge/](forge/itembox-v7/README.md) | Forge PC 原生插件实验代码（`dbgport/`、`boxprobe/`、`itembox-v7/`） |
 | [tools/](tools/README.md) | 全套工具脚本导航页（存档迁移、补丁构建、`tools/mhgu/` 资产与覆盖率管线、`tools/gu-moves/` 招式追踪、`tools/audit/` 审计门禁、`tools/wiki-gen/` 与 `tools/mcp/`） |

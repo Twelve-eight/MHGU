@@ -75,7 +75,7 @@ test('hunter, palico and owner names preserve the accepted leading BOM code poin
 
 test('preset rejects malformed UTF-16 before touching the image, including truncated suffix', () => {
   const view = hnt();
-  for (const layout of ['legacy', 'v7']) {
+  for (const layout of ['legacy', 'v7', 'v9']) {
     I.writeItemPresetName(view, layout, 0, 'sentinel');
     const before = view.u8.slice();
     for (const bad of ['\uD800', '\uDC00', '\uD800X', 'A'.repeat(42) + '\uD800']) {
@@ -90,4 +90,51 @@ test('preset rejects malformed UTF-16 before touching the image, including trunc
     I.writeItemPresetName(view, layout, 0, 'A'.repeat(38) + paired);
     assert.equal(I.readItemPresetName(view, layout, 0), 'A'.repeat(38) + paired);
   }
+});
+
+test('v9 layout geometry, slot 2999 / preset 0..13 / tail / pouch isolation and strict layout guard', () => {
+  assert.deepEqual(I.itemBoxInfo('legacy'), { slotCount: 2300, bitstreamBytes: 5463, presetStart: 6095, presetCount: 24 });
+  assert.deepEqual(I.itemBoxInfo('v7'), { slotCount: 2992, bitstreamBytes: 7106, presetStart: 7738, presetCount: 14 });
+  assert.deepEqual(I.itemBoxInfo('v9'), { slotCount: 3000, bitstreamBytes: 7125, presetStart: 7757, presetCount: 14 });
+  for (const bad of [undefined, null, '', 'v8', 'v10', 'V9']) {
+    assert.throws(() => I.itemBoxInfo(bad), TypeError, String(bad));
+  }
+
+  const view = hnt();
+  // Seed sentinel bytes in tail (10137..10174) and pouch (10175)
+  view.u8.fill(0xaa, 10137, I.POUCH_BASE);
+  I.writePouchSlot(view, 0, { id: 12, count: 34 });
+  I.writeItemBoxSlot(view, 'v9', 2998, { id: 777, count: 55 });
+  I.writeItemBoxSlot(view, 'v9', 2999, { id: I.ITEM_ID_MAX, count: I.ITEM_COUNT_MAX });
+  I.writeItemPresetName(view, 'v9', 0, 'V9Preset01');
+  I.writeItemPresetName(view, 'v9', 13, 'V9Preset14');
+
+  assert.deepEqual(I.readItemBoxSlot(view, 'v9', 2998), { id: 777, count: 55, used: true, valid: true });
+  assert.deepEqual(I.readItemBoxSlot(view, 'v9', 2999), { id: I.ITEM_ID_MAX, count: I.ITEM_COUNT_MAX, used: true, valid: true });
+  assert.equal(I.readItemPresetName(view, 'v9', 0), 'V9Preset01');
+  assert.equal(I.readItemPresetName(view, 'v9', 13), 'V9Preset14');
+  assert.deepEqual(I.readPouchSlot(view, 0), { id: 12, count: 34, used: true, valid: true });
+
+  // Exact byte boundaries: preset 0 starts at 7757; tail 10137..10174 stays untouched
+  assert.equal(view.u8[7757], 'V'.charCodeAt(0));
+  for (let off = 10137; off < I.POUCH_BASE; off += 1) {
+    assert.equal(view.u8[off], 0xaa, `tail byte ${off} changed`);
+  }
+
+  // Rewriting slot 2999 touches only 7754..7756 and never spills into preset 0 at 7757
+  const before = view.u8.slice();
+  I.writeItemBoxSlot(view, 'v9', 2999, { id: 1, count: 1 });
+  for (let i = 0; i < view.u8.length; i += 1) {
+    if (i < 7754 || i > 7756) assert.equal(view.u8[i], before[i], `spill at byte ${i}`);
+  }
+  assert.deepEqual(I.readItemBoxSlot(view, 'v9', 2998), { id: 777, count: 55, used: true, valid: true });
+  assert.equal(I.readItemPresetName(view, 'v9', 0), 'V9Preset01');
+
+  // Bounds rejection without mutation
+  const snap = view.u8.slice();
+  assert.throws(() => I.readItemBoxSlot(view, 'v9', 3000), RangeError);
+  assert.throws(() => I.writeItemBoxSlot(view, 'v9', 3000, { id: 1, count: 1 }), RangeError);
+  assert.throws(() => I.readItemPresetName(view, 'v9', 14), RangeError);
+  assert.throws(() => I.writeItemPresetName(view, 'v9', 14, 'Nope'), RangeError);
+  assert.deepEqual(view.u8, snap);
 });

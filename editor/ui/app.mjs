@@ -67,6 +67,12 @@ const CONF_LABELS = Object.freeze({
 
 const AREA_LABELS = Object.freeze({ box: '道具箱', pouch: '口袋' });
 
+const LAYOUT_LABELS = Object.freeze({
+  legacy: '旧布局 legacy',
+  v7: 'V7 布局 v7',
+  v9: 'V9 布局 v9',
+});
+
 const INVALID_KIND_LABELS = Object.freeze({
   ghost: '幽灵槽（ID 为 0、数量非 0）',
   'zero-count': '零数量槽（数量为 0、ID 非 0）',
@@ -335,21 +341,23 @@ function renderSlotSelect() {
 function updateLayoutHint() {
   if (!state.file) {
     dom.layoutHint.textContent =
-      '两种布局没有可判定的字节标志，必须由你按存档来源明确选择。未选择前不显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。选错布局会写到错误的区域。';
+      '三种布局没有可判定的字节标志，必须由你按存档来源明确选择。未选择前不显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。选错布局会写到错误的区域。';
     return;
   }
   if (!state.layout) {
     const legacySlots = itemBoxSlotCount('legacy');
     const v7Slots = itemBoxSlotCount('v7');
+    const v9Slots = itemBoxSlotCount('v9');
     dom.layoutHint.textContent =
       `请选择布局：旧布局 ${legacySlots} 槽（${Math.ceil(legacySlots / ITEMS_PER_PAGE)} 页），` +
-      `V7 布局 ${v7Slots} 槽（${Math.ceil(v7Slots / ITEMS_PER_PAGE)} 页）。` +
+      `V7 布局 ${v7Slots} 槽（${Math.ceil(v7Slots / ITEMS_PER_PAGE)} 页），` +
+      `V9 布局 ${v9Slots} 槽（${Math.ceil(v9Slots / ITEMS_PER_PAGE)} 页）。` +
       '未选择前不显示道具箱；选错会写到错误的区域。';
     return;
   }
   const slots = itemBoxSlotCount(state.layout);
   dom.layoutHint.textContent =
-    `当前：${state.layout === 'legacy' ? '旧布局 legacy' : 'V7 布局 v7'}，道具箱 ${slots} 槽` +
+    `当前：${LAYOUT_LABELS[state.layout] || state.layout}，道具箱 ${slots} 槽` +
     `（${Math.ceil(slots / ITEMS_PER_PAGE)} 页）。布局没有字节标志，改选会重新扫描无效槽位。`;
 }
 
@@ -498,7 +506,7 @@ function handleSlotChange() {
 
 function selectedLayout() {
   const picked = dom.layoutSelect.value;
-  return picked === 'legacy' || picked === 'v7' ? picked : '';
+  return picked === 'legacy' || picked === 'v7' || picked === 'v9' ? picked : '';
 }
 
 function handleLayoutChange() {
@@ -510,7 +518,7 @@ function handleLayoutChange() {
   renderItems();
   setStatus(
     state.layout
-      ? `布局已设为 ${state.layout === 'legacy' ? '旧布局（legacy）' : 'V7（v7）'}；已重新扫描无效槽位。`
+      ? `布局已设为 ${LAYOUT_LABELS[state.layout] || state.layout}；已重新扫描无效槽位。`
       : '尚未选择布局。',
   );
 }
@@ -936,7 +944,7 @@ function renderItems() {
     dom.itemsBody.append(
       el('p', {
         class: 'empty',
-        text: '请先在上方选择存档布局（旧布局或 V7）。未选择前不会显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。',
+        text: '请先在上方选择存档布局（旧布局、V7 或 V9）。未选择前不会显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。',
       }),
     );
     return;

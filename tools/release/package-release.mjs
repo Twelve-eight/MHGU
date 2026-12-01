@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -58,6 +59,37 @@ function zip(files) {
   return Buffer.concat([Buffer.concat(chunks), cdBuf, end]);
 }
 
+function unzipToDir(zipBuf, destDir) {
+  let off = 0;
+  let count = 0;
+  while (off + 4 <= zipBuf.length && zipBuf.readUInt32LE(off) === 0x04034b50) {
+    const method = zipBuf.readUInt16LE(off + 8);
+    const expectCrc = zipBuf.readUInt32LE(off + 14);
+    const compSize = zipBuf.readUInt32LE(off + 18);
+    const uncompSize = zipBuf.readUInt32LE(off + 22);
+    const nameLen = zipBuf.readUInt16LE(off + 26);
+    const extraLen = zipBuf.readUInt16LE(off + 28);
+    const nameStart = off + 30;
+    const dataStart = nameStart + nameLen + extraLen;
+    const relName = zipBuf.subarray(nameStart, nameStart + nameLen).toString("utf8");
+    const compData = zipBuf.subarray(dataStart, dataStart + compSize);
+    const rawData = method === 0 ? compData : method === 8 ? zlib.inflateRawSync(compData) : null;
+    if (!rawData) throw new Error(`unzipToDir: unsupported compression method ${method} for ${relName}`);
+    if (rawData.length !== uncompSize || crc32(rawData) !== expectCrc) {
+      throw new Error(`unzipToDir: CRC/size mismatch for ${relName}`);
+    }
+    const targetPath = path.resolve(destDir, relName);
+    if (!targetPath.startsWith(path.resolve(destDir) + path.sep)) {
+      throw new Error(`unzipToDir: path traversal blocked for ${relName}`);
+    }
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, rawData);
+    off = dataStart + compSize;
+    count++;
+  }
+  return count;
+}
+
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel));
 
@@ -76,22 +108,43 @@ for (const f of editorFiles) if (!fs.existsSync(path.join(ROOT, f))) { console.e
 const editorZip = zip(editorFiles.map((f) => [f.replace(/^editor\//, ""), read(f)]));
 fs.writeFileSync(path.join(OUT, "mhgu-save-editor.zip"), editorZip);
 
-// --- package 2: the item-box patch ---------------------------------------------------------------------------
+// --- package 2: the item-box patch (V9 3000-slot + zero-CLI migrator) ----------------------------------------
 const patchFiles = [
   "patch/INSTALL.md",
   "patch/1.4.0.pchtxt",
   "patch/experimental-v8/1.4.0.pchtxt",
+  "tools/migrate-save.html",
+  "tools/migrate-save-v7.mjs",
+  "editor/core/container.mjs",
+  "editor/core/header.mjs",
+  "editor/core/items.mjs",
   "docs/patches/item-box-v7-plugin-spec.md",
+  "docs/patches/issue1-sort-rootcause-20261124.md",
   "LICENSE",
 ];
 for (const f of patchFiles) if (!fs.existsSync(path.join(ROOT, f))) { console.error("missing", f); process.exit(2); }
 const patchZip = zip(patchFiles.map((f) => [f.replace(/^patch\//, ""), read(f)]));
-fs.writeFileSync(path.join(OUT, "mhgu-item-box-v7.zip"), patchZip);
+fs.writeFileSync(path.join(OUT, "mhgu-item-box-v9.zip"), patchZip);
+
+// --- isolated unpack smoke test (proves packaged archives are self-contained!) ---------------------------------
+const smokeRoot = path.join(OUT, `.smoke-unpack-${process.pid}`);
+try {
+  const patchDir = path.join(smokeRoot, "patch");
+  const editorDir = path.join(smokeRoot, "editor");
+  const patchCount = unzipToDir(patchZip, patchDir);
+  const editorCount = unzipToDir(editorZip, editorDir);
+  if (patchCount !== patchFiles.length) throw new Error(`patch zip entry count mismatch: ${patchCount} != ${patchFiles.length}`);
+  if (editorCount !== editorFiles.length) throw new Error(`editor zip entry count mismatch: ${editorCount} != ${editorFiles.length}`);
+  execFileSync(process.execPath, ["tools/migrate-save-v7.mjs", "--selftest"], { cwd: patchDir, stdio: "pipe" });
+  execFileSync(process.execPath, ["--test", "test/core-safety.mjs"], { cwd: editorDir, stdio: "pipe" });
+} finally {
+  fs.rmSync(smokeRoot, { recursive: true, force: true });
+}
 
 // --- checksum manifest -----------------------------------------------------------------------------------------
 const manifest = [
   ["mhgu-save-editor.zip", editorZip],
-  ["mhgu-item-box-v7.zip", patchZip],
+  ["mhgu-item-box-v9.zip", patchZip],
 ].map(([n, b]) => `${sha(b)}  ${n}  (${b.length} bytes)`).join("\n") + "\n";
 fs.writeFileSync(path.join(OUT, "SHA256SUMS.txt"), manifest);
 console.log(manifest.trim());

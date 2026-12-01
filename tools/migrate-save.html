@@ -1,0 +1,1633 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MHGU V9 3000-Slot Save Migrator / MHGU V9 3000 格道具箱存档迁移工具</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #161b22;
+      --muted: #57606a;
+      --border: #d0d7de;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --ok-bg: #dafbe1;
+      --ok-fg: #116329;
+      --ok-bd: #4ac26b;
+      --warn-bg: #fff8c5;
+      --warn-fg: #7d4e00;
+      --warn-bd: #d4a72c;
+      --err-bg: #ffebe9;
+      --err-fg: #a40e26;
+      --err-bd: #ff8182;
+      --info-bg: #ddf4ff;
+      --info-fg: #0550ae;
+      --info-bd: #54aeff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --accent: #2f81f7;
+        --accent-hover: #58a6ff;
+        --ok-bg: #12261e;
+        --ok-fg: #3fb950;
+        --ok-bd: #238636;
+        --warn-bg: #2b2111;
+        --warn-fg: #e3b341;
+        --warn-bd: #9e6a03;
+        --err-bg: #2d1418;
+        --err-fg: #ff7b72;
+        --err-bd: #da3633;
+        --info-bg: #112233;
+        --info-fg: #58a6ff;
+        --info-bd: #1f6feb;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      line-height: 1.25;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.08rem;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .zh-sub {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 26px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--info-bg);
+    }
+    .dropzone strong {
+      display: block;
+      font-size: 1.02rem;
+      margin-bottom: 4px;
+    }
+    .dropzone p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .hidden { display: none !important; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .meta-item {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+    }
+    .meta-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .meta-item code {
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      word-break: break-all;
+    }
+    .banner {
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .banner-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+    .banner-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .banner-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+    .banner-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
+    .banner-title {
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .banner p { margin: 4px 0 0; }
+    .banner-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    td code {
+      font-family: var(--mono);
+      font-size: 0.84rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .badge-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+    .badge-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
+    .badge-muted { background: transparent; color: var(--muted); border-color: var(--border); }
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .slot-select {
+      font: inherit;
+      font-size: 0.82rem;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+    }
+    .mode-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .mode-card.active {
+      border-color: var(--accent);
+      background: var(--info-bg);
+    }
+    .mode-card input {
+      margin-top: 3px;
+    }
+    .mode-title {
+      font-weight: 700;
+      display: block;
+    }
+    .mode-desc {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      font: inherit;
+      padding: 9px 16px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .override-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .checklist {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      font-size: 0.9rem;
+    }
+    .checklist li { margin-bottom: 6px; }
+    .mono { font-family: var(--mono); }
+    .small { font-size: 0.83rem; color: var(--muted); }
+    footer {
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>MHGU V9 3000-Slot Save Migrator <span class="zh-sub">/ MHGU V9 3000 格道具箱存档迁移工具</span></h1>
+      <p class="subtitle">
+        100% offline, single-file browser tool. Your save never leaves your device.
+        Supports Switch <code>system</code> (5,159,100 B) and single-hunter <code>.hnt</code> (1,177,760 B) backups.
+        <br>
+        纯离线单文件浏览器工具，存档仅在本地内存中处理、绝不上传。支持 Switch <code>system</code> 与单槽 <code>.hnt</code> 备份。
+      </p>
+    </header>
+
+    <section class="card" aria-labelledby="step1-heading">
+      <h2 id="step1-heading">1. Load Save Backup <span class="zh-sub">载入存档备份</span></h2>
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop or select MHGU save file">
+        <strong>Drop your <code>system</code> or <code>.hnt</code> backup here, or click to browse</strong>
+        <p>拖放 <code>system</code>（5,159,100 B）或 <code>.hnt</code>（1,177,760 B）文件到此处，或点击选择文件</p>
+        <p>Only files with exact valid size are accepted; original file on disk is never modified.</p>
+      </div>
+      <input id="file-input" type="file" class="hidden">
+      <div id="load-error" class="banner banner-err hidden" role="alert"></div>
+      <div id="file-meta" class="meta-grid hidden">
+        <div class="meta-item"><span>Loaded File / 文件名</span><code id="meta-name">-</code></div>
+        <div class="meta-item"><span>Container Type / 容器类型</span><code id="meta-kind">-</code></div>
+        <div class="meta-item"><span>Exact Size / 文件大小</span><code id="meta-size">-</code></div>
+        <div class="meta-item"><span>Output Download Name / 导出文件名</span><code id="meta-outname">-</code></div>
+      </div>
+    </section>
+
+    <section id="diag-section" class="card hidden" aria-labelledby="step2-heading">
+      <h2 id="step2-heading">2. Slot Diagnostics <span class="zh-sub">槽位诊断</span></h2>
+      <div id="banners"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Slot #</th>
+              <th>Active Flag</th>
+              <th>Hunter Name</th>
+              <th>HR / Playtime</th>
+              <th>Pages 1-23 (0..2299)</th>
+              <th>Pages 24-30 (2300..2999)</th>
+              <th>Detected Presets (UTF-8)</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="diag-tbody"></tbody>
+        </table>
+      </div>
+      <p class="small" style="margin: 10px 0 0;">
+        Layout offsets: Legacy presets at <code>charOff+6095</code> (24 x 170 B),
+        V7/V8 presets at <code>charOff+7738</code> (14 x 170 B),
+        V9 presets at <code>charOff+7757</code> (14 x 170 B, 38 B zero tail before Pouch at <code>10175</code>).
+      </p>
+    </section>
+
+    <section id="migrate-section" class="card hidden" aria-labelledby="step3-heading">
+      <h2 id="step3-heading">3. Choose Migration Mode &amp; Export <span class="zh-sub">选择迁移模式并导出</span></h2>
+      <div class="modes" role="radiogroup" aria-label="Migration mode">
+        <label id="mode-card-legacy" class="mode-card active">
+          <input type="radio" name="mode" value="legacy-v9" checked>
+          <span>
+            <span class="mode-title">Vanilla 2300 -&gt; V9 3000 (Recommended)</span>
+            <span class="mode-desc">
+              Preserves slots 0..2299 (including boundary slot 2299), clears phantom entries in Pages 24-30 (2300..2999),
+              relocates Item Presets 1-14 from <code>6095</code> to <code>7757</code>, zeroes 38 B tail.
+              <br>推荐：原版 2300 格存档无损迁至 V9 3000 格（30 满页）。
+            </span>
+          </span>
+        </label>
+        <label id="mode-card-v7" class="mode-card">
+          <input type="radio" name="mode" value="v7-v9">
+          <span>
+            <span class="mode-title">Legacy V7/V8 2992 -&gt; V9 3000</span>
+            <span class="mode-desc">
+              Preserves all 2992 V7/V8 slots (0..2991, including Pages 24-30 items!), clears the 8 new slots (2992..2999),
+              safely shifts Item Presets 1-14 from <code>7738</code> to <code>7757</code> (+19 B), zeroes 38 B tail.
+              <br>升级旧版 V7/V8（2992 格）存档至 V9 3000 格，保留第 24-30 页道具与全部 14 组预设。
+            </span>
+          </span>
+        </label>
+        <label id="mode-card-perslot" class="mode-card">
+          <input type="radio" name="mode" value="per-slot">
+          <span>
+            <span class="mode-title">Per-Slot / Mixed Save -&gt; V9 3000</span>
+            <span class="mode-desc">
+              For multi-character <code>system</code> saves where slots use different layouts (e.g. Slot 1 is V7 while Slot 2 is Vanilla or already V9).
+              Pick each slot's source layout or <em>Skip</em> directly in the table above.
+              <br>混合多槽存档专用：在上方表格中为每个角色槽位分别选择来源布局或跳过。
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div class="controls-row">
+        <button id="btn-migrate" type="button" class="primary">Migrate, Verify &amp; Download / 迁移校验并下载</button>
+        <button id="btn-redownload" type="button" class="secondary hidden">Download Migrated File Again / 重新下载</button>
+      </div>
+
+      <label id="override-wrap" class="override-box hidden">
+        <input id="force-check" type="checkbox">
+        <span>Advanced override (equivalent to <code>--force</code>): bypass safety guard even though preset offsets do not match selected mode. / 高级强制覆盖（谨慎使用）</span>
+      </label>
+
+      <div id="result-box" class="banner banner-ok hidden" style="margin-top: 14px;" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="install-heading">
+      <h2 id="install-heading">Important Installation Notes <span class="zh-sub">重要安装提示</span></h2>
+      <div class="banner banner-info" style="margin-bottom: 0;">
+        <p class="banner-title">Before replacing your save in Eden / Switch Emulator (安装前必读)</p>
+        <ul class="checklist">
+          <li><strong>Keep your original backup safe!</strong> Never overwrite your only vanilla backup. / 请妥善保留原始备份，切勿直接覆盖唯一原档。</li>
+          <li><strong>Use the exact filename <code>system</code>:</strong> Put the downloaded <code>system</code> file directly into Eden's Save Data directory (right-click MHGU -&gt; <em>Open Save Data Location</em>). Do not rename it to <code>.edited</code> or <code>system (1)</code> (if your browser adds <code>(1)</code>, rename it back to <code>system</code>). / 将下载的 <code>system</code> 放入 Eden 的 Save Data 目录（若浏览器自动加了 <code>(1)</code>，请改回精确文件名 <code>system</code>）。</li>
+          <li><strong>Enable ONLY the new V9 <code>1.4.0.pchtxt</code>:</strong> Disable or remove any older V7/V8 <code>1.4.0.pchtxt</code> patch before launching the game! Mixing V7/V8 patch with a V9 save (or V9 patch with an unmigrated save) will misalign presets and Pages 24-30. / 启动前请只启用新版 V9 <code>1.4.0.pchtxt</code>，务必禁用旧版 V7/V8 补丁！</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      Verification invariant: every migration runs full readback checks on all preserved slots, all newly zeroed slots,
+      all 14 relocated presets (2,380 B), the 38 B zero padding tail, and every byte outside <code>charOff 632..10174</code>
+      (including Item Pouch <code>10175</code> and Equipment Box <code>25326</code>).
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // === MIGRATOR_CORE_START ===
+    const BLOCK_SIZE = 1177760;
+    const SYSTEM_SIZE = 5159100;
+    const HNT_SIZE = BLOCK_SIZE;
+    const SLOT_COUNT = 3;
+    const SLOT_TABLE_OFF = 0x0034;
+    const SLOT_RECORD_PREFIX = 0x24;
+    const FIRST_BLOCK_MIN = 0x18CC9C;
+
+    const NAME_OFF = 0x0000;
+    const NAME_FIELD_BYTES = 32;
+    const PLAYTIME_OFF = 0x0020;
+    const HR_OFF = 0x0028;
+
+    const ITEM_ID_MAX = 2990;
+    const ITEM_COUNT_MAX = 99;
+    const SLOT_BITS = 19;
+    const SLOT_ID_BITS = 12;
+    const SLOT_ID_MASK = 0x0fff;
+    const SLOT_COUNT_MASK = 0x7f;
+    const SLOT_MASK = 0x7ffff;
+
+    const ITEM_BOX_BASE = 632;
+    const POUCH_BASE = 10175;
+    const ITEM_PRESET_NAME_SIZE = 42;
+    const ITEM_PRESET_RECORD_SIZE = 170;
+
+    const ITEM_BOX_LAYOUTS = Object.freeze({
+      legacy: Object.freeze({ slotCount: 2300, bitstreamBytes: 5463, presetStart: 6095, presetCount: 24 }),
+      v7: Object.freeze({ slotCount: 2992, bitstreamBytes: 7106, presetStart: 7738, presetCount: 14 }),
+      v9: Object.freeze({ slotCount: 3000, bitstreamBytes: 7125, presetStart: 7757, presetCount: 14 }),
+    });
+
+    const utf8Decoder = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
+    const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+    function readU16LE(u8, off) {
+      return u8[off] | (u8[off + 1] << 8);
+    }
+
+    function readU32LE(u8, off) {
+      return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0;
+    }
+
+    function openSystem(u8) {
+      if (!(u8 instanceof Uint8Array)) throw new TypeError("system: expected a Uint8Array");
+      if (u8.length !== SYSTEM_SIZE) {
+        throw new RangeError("system: file is " + u8.length + " B, expected " + SYSTEM_SIZE + " B");
+      }
+      const slots = [];
+      for (let i = 0; i < SLOT_COUNT; i += 1) {
+        const headerOff = SLOT_TABLE_OFF + 4 * i;
+        const recordOff = readU32LE(u8, headerOff);
+        const blockOff = recordOff + SLOT_RECORD_PREFIX;
+        if (blockOff < FIRST_BLOCK_MIN || blockOff + BLOCK_SIZE > u8.length) {
+          throw new RangeError(
+            "system: slot " + i + " header 0x" + headerOff.toString(16) + " holds " + recordOff +
+            ", which does not address a valid " + BLOCK_SIZE + " B hunter block",
+          );
+        }
+        for (let j = 0; j < slots.length; j += 1) {
+          const prior = slots[j];
+          if (recordOff < prior.blockOff + BLOCK_SIZE && prior.blockOff - SLOT_RECORD_PREFIX < blockOff + BLOCK_SIZE) {
+            throw new RangeError("system: slot " + i + " record overlaps slot " + prior.index);
+          }
+        }
+        slots.push({ index: i, headerOff, blockOff });
+      }
+      return { kind: "system", bytes: u8, slots };
+    }
+
+    function openHnt(u8) {
+      if (!(u8 instanceof Uint8Array)) throw new TypeError("hnt: expected a Uint8Array");
+      if (u8.length !== HNT_SIZE) {
+        throw new RangeError("hnt: file is " + u8.length + " B, expected " + HNT_SIZE + " B");
+      }
+      return { kind: "hnt", bytes: u8, slots: [{ index: 0, blockOff: 0 }] };
+    }
+
+    function hunterView(file, slotIndex) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= file.slots.length) {
+        throw new RangeError("hunterView: slot index " + slotIndex + " out of range");
+      }
+      const base = file.slots[slotIndex].blockOff;
+      if (!Number.isInteger(base) || base < 0 || base + BLOCK_SIZE > file.bytes.length) {
+        throw new RangeError("hunterView: slot " + slotIndex + " block does not fit in buffer");
+      }
+      return { u8: file.bytes, base };
+    }
+
+    function itemBoxInfo(layout) {
+      if (layout === "legacy" || layout === "v7" || layout === "v9") return ITEM_BOX_LAYOUTS[layout];
+      throw new TypeError('layout must be "legacy", "v7", or "v9", got ' + String(layout));
+    }
+
+    function slotGeometry(fieldCharOff, index) {
+      const bit = index * SLOT_BITS;
+      const shift = bit & 7;
+      return {
+        charOff: fieldCharOff + (bit >>> 3),
+        shift,
+        byteCount: (shift + SLOT_BITS + 7) >>> 3,
+      };
+    }
+
+    function readBitsLE(u8, at, byteCount) {
+      let v = 0;
+      for (let i = 0; i < byteCount; i += 1) {
+        v |= (u8[at + i] | 0) << (i * 8);
+      }
+      return v >>> 0;
+    }
+
+    function writeBitsLE(u8, at, byteCount, v) {
+      for (let i = 0; i < byteCount; i += 1) {
+        u8[at + i] = (v >>> (i * 8)) & 0xff;
+      }
+    }
+
+    function slotValid(id, count) {
+      if (id < 0 || id > ITEM_ID_MAX) return false;
+      if (count < 0 || count > ITEM_COUNT_MAX) return false;
+      return (id === 0) === (count === 0);
+    }
+
+    function readItemBoxSlot(view, layout, index) {
+      const info = itemBoxInfo(layout);
+      if (!Number.isInteger(index) || index < 0 || index >= info.slotCount) {
+        throw new RangeError("index out of range: " + index);
+      }
+      const g = slotGeometry(ITEM_BOX_BASE, index);
+      const word = readBitsLE(view.u8, view.base + g.charOff, g.byteCount);
+      const id = (word >>> g.shift) & SLOT_ID_MASK;
+      const count = (word >>> (g.shift + SLOT_ID_BITS)) & SLOT_COUNT_MASK;
+      return {
+        id,
+        count,
+        used: id !== 0 || count !== 0,
+        valid: slotValid(id, count),
+      };
+    }
+
+    function writeItemBoxSlot(view, layout, index, value) {
+      const info = itemBoxInfo(layout);
+      if (!Number.isInteger(index) || index < 0 || index >= info.slotCount) {
+        throw new RangeError("index out of range: " + index);
+      }
+      const id = value.id;
+      const count = value.count;
+      if (!Number.isInteger(id) || id < 0 || id > ITEM_ID_MAX) {
+        throw new RangeError("invalid item id: " + id);
+      }
+      if (!Number.isInteger(count) || count < 0 || count > ITEM_COUNT_MAX) {
+        throw new RangeError("invalid item count: " + count);
+      }
+      if ((id === 0) !== (count === 0)) {
+        throw new RangeError("half-set slot rejected: " + id + "x" + count);
+      }
+      const g = slotGeometry(ITEM_BOX_BASE, index);
+      const at = view.base + g.charOff;
+      const word = readBitsLE(view.u8, at, g.byteCount);
+      const mask = SLOT_MASK << g.shift;
+      const encoded = (((count << SLOT_ID_BITS) | id) << g.shift) >>> 0;
+      const next = ((word & ~mask) | (encoded & mask)) >>> 0;
+      writeBitsLE(view.u8, at, g.byteCount, next);
+    }
+
+    function readName(view) {
+      const off = view.base + NAME_OFF;
+      const end = off + NAME_FIELD_BYTES;
+      let t = off;
+      while (t < end && view.u8[t] !== 0) t += 1;
+      return utf8Decoder.decode(view.u8.subarray(off, t));
+    }
+
+    function readHr(view) {
+      return readU16LE(view.u8, view.base + HR_OFF);
+    }
+
+    function readPlaytime(view) {
+      return readU32LE(view.u8, view.base + PLAYTIME_OFF);
+    }
+
+    function isValidPresetNameBytes(nf) {
+      const nul = nf.indexOf(0);
+      if (nul === 0) return null;
+      if (nul > 0) {
+        for (let i = nul; i < nf.length; i += 1) {
+          if (nf[i] !== 0) return null;
+        }
+      }
+      const raw = nul < 0 ? nf : nf.subarray(0, nul);
+      let text;
+      try {
+        text = strictUtf8Decoder.decode(raw);
+      } catch (e) {
+        return null;
+      }
+      if (text.trim().length === 0) return null;
+      for (const ch of text) {
+        const cp = ch.codePointAt(0);
+        if (cp < 0x20 || cp === 0x7f || (cp >= 0x80 && cp <= 0x9f) || cp === 0xfffd) {
+          return null;
+        }
+      }
+      return text;
+    }
+
+    function detectPresetsAt(u8, base, presetStart, presetCount) {
+      let validNames = 0;
+      let nonZeroRecords = 0;
+      const sampleNames = [];
+      for (let p = 0; p < presetCount; p += 1) {
+        const at = base + presetStart + p * ITEM_PRESET_RECORD_SIZE;
+        let hasNz = false;
+        for (let k = 0; k < ITEM_PRESET_RECORD_SIZE; k += 1) {
+          if (u8[at + k] !== 0) {
+            hasNz = true;
+            break;
+          }
+        }
+        if (hasNz) nonZeroRecords += 1;
+        const name = isValidPresetNameBytes(u8.subarray(at, at + ITEM_PRESET_NAME_SIZE));
+        if (name !== null) {
+          validNames += 1;
+          if (sampleNames.length < 6) sampleNames.push({ index: p, name });
+        }
+      }
+      return { validNames, nonZeroRecords, sampleNames };
+    }
+
+    function scanSlotRange(view, start, end) {
+      let used = 0;
+      let ghost = 0;
+      let oob = 0;
+      let zeroCount = 0;
+      let invalid = 0;
+      for (let i = start; i < end; i += 1) {
+        const s = readItemBoxSlot(view, "v9", i);
+        if (s.used) used += 1;
+        if (!s.valid) {
+          invalid += 1;
+          if (s.id > ITEM_ID_MAX || s.count > ITEM_COUNT_MAX) oob += 1;
+          else if (s.id === 0 && s.count > 0) ghost += 1;
+          else if (s.id > 0 && s.count === 0) zeroCount += 1;
+        }
+      }
+      return { used, ghost, oob, zeroCount, invalid };
+    }
+
+    function inspectHunterBlock(view) {
+      const LEGACY = ITEM_BOX_LAYOUTS.legacy;
+      const V7 = ITEM_BOX_LAYOUTS.v7;
+      const V9 = ITEM_BOX_LAYOUTS.v9;
+      const name = readName(view);
+      const hr = readHr(view);
+      const playtime = readPlaytime(view);
+
+      const range0 = scanSlotRange(view, 0, LEGACY.slotCount);
+      const range2300 = scanSlotRange(view, LEGACY.slotCount, V7.slotCount);
+      const range2992 = scanSlotRange(view, V7.slotCount, V9.slotCount);
+
+      const presets = {
+        legacy: detectPresetsAt(view.u8, view.base, LEGACY.presetStart, LEGACY.presetCount),
+        v7: detectPresetsAt(view.u8, view.base, V7.presetStart, V7.presetCount),
+        v9: detectPresetsAt(view.u8, view.base, V9.presetStart, V9.presetCount),
+      };
+
+      const matched = [];
+      if (presets.legacy.validNames > 0) matched.push("legacy");
+      if (presets.v7.validNames > 0) matched.push("v7");
+      if (presets.v9.validNames > 0) matched.push("v9");
+
+      let detectedLayout;
+      if (matched.length === 1) detectedLayout = matched[0];
+      else if (matched.length > 1) detectedLayout = "ambiguous";
+      else if (
+        range0.used === 0 &&
+        range2300.used === 0 &&
+        range2992.used === 0 &&
+        name === "" &&
+        hr === 0 &&
+        playtime === 0
+      ) {
+        detectedLayout = "empty";
+      } else {
+        detectedLayout = "unknown";
+      }
+
+      const warnings = [];
+      if (range0.ghost > 0 || range0.oob > 0 || range0.zeroCount > 0) {
+        warnings.push(
+          "Pages 1..23 (slots 0..2299) contain invalid entries: ghost=" +
+            range0.ghost + ", oob=" + range0.oob + ", zeroCount=" + range0.zeroCount +
+            ". Check whether this save was already damaged by sorting under an unmigrated/mismatched patch rather than using a clean vanilla backup.",
+        );
+      }
+      if (detectedLayout === "ambiguous") {
+        warnings.push(
+          "Valid UTF-8 preset names found at multiple offsets (legacy@6095=" +
+            presets.legacy.validNames + ", v7@7738=" + presets.v7.validNames +
+            ", v9@7757=" + presets.v9.validNames + ").",
+        );
+      }
+
+      return {
+        name,
+        hr,
+        playtime,
+        slots: {
+          used2300: range0.used,
+          ghost2300: range0.ghost,
+          oob2300: range0.oob,
+          zeroCount2300: range0.zeroCount,
+          invalid2300: range0.invalid,
+          used2300_2991: range2300.used,
+          ghost2300_2991: range2300.ghost,
+          oob2300_2991: range2300.oob,
+          zeroCount2300_2991: range2300.zeroCount,
+          used2992_2999: range2992.used,
+          ghost2992_2999: range2992.ghost,
+          oob2992_2999: range2992.oob,
+          zeroCount2992_2999: range2992.zeroCount,
+        },
+        presets,
+        detectedLayout,
+        warnings,
+      };
+    }
+
+    function inspectSaveBuffer(inputBuf) {
+      const u8 = inputBuf instanceof Uint8Array
+        ? new Uint8Array(inputBuf.buffer, inputBuf.byteOffset, inputBuf.byteLength)
+        : new Uint8Array(inputBuf);
+      let container;
+      if (u8.length === SYSTEM_SIZE) container = openSystem(u8);
+      else if (u8.length === HNT_SIZE) container = openHnt(u8);
+      else {
+        throw new RangeError(
+          "Unsupported save size " + u8.length + " B (expected Switch system " +
+          SYSTEM_SIZE + " B or .hnt " + HNT_SIZE + " B)",
+        );
+      }
+      const slots = [];
+      for (let i = 0; i < container.slots.length; i += 1) {
+        const s = container.slots[i];
+        const usedFlag = container.kind === "system" ? u8[0x28 + s.index] : null;
+        const active = container.kind === "hnt" ? true : usedFlag !== 0;
+        const view = hunterView(container, s.index);
+        slots.push(Object.assign({ slot: s.index, usedFlag, active }, inspectHunterBlock(view)));
+      }
+      return { kind: container.kind, byteLength: u8.length, slots };
+    }
+
+    function validateTransition(from, to) {
+      if (from !== "legacy" && from !== "v7") {
+        throw new RangeError('unsupported from layout "' + String(from) + '"');
+      }
+      if (to !== "v7" && to !== "v9") {
+        throw new RangeError('unsupported to layout "' + String(to) + '"');
+      }
+      const fromInfo = itemBoxInfo(from);
+      const toInfo = itemBoxInfo(to);
+      if (toInfo.slotCount <= fromInfo.slotCount) {
+        throw new RangeError("unsupported migration direction " + from + " -> " + to);
+      }
+      return { fromInfo, toInfo };
+    }
+
+    function checkMigrationGuard(inspection, from, to, slotLabel) {
+      const lbl = slotLabel || "hunter";
+      const p = inspection.presets;
+      const s = inspection.slots;
+      if (inspection.detectedLayout === "ambiguous") {
+        return {
+          blocked: true,
+          suggestedFrom: null,
+          reason:
+            lbl + ": valid UTF-8 preset names exist at multiple offsets (legacy@6095=" +
+            p.legacy.validNames + ", v7@7738=" + p.v7.validNames + ", v9@7757=" + p.v9.validNames +
+            "). Refusing automatic migration to avoid overwriting the wrong preset table; inspect your save or use --force only after confirming which layout to keep.",
+        };
+      }
+      const hasClean2300_2991 =
+        s.used2300_2991 > 0 && s.ghost2300_2991 === 0 && s.oob2300_2991 === 0 && s.zeroCount2300_2991 === 0;
+      const hasClean2992_2999 =
+        s.used2992_2999 > 0 && s.ghost2992_2999 === 0 && s.oob2992_2999 === 0 && s.zeroCount2992_2999 === 0;
+
+      if (from === "legacy") {
+        if (p.legacy.validNames === 0 && p.v9.validNames > 0) {
+          return {
+            blocked: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": already appears to be a V9 (3000-slot) save (legacy@6095 has 0 valid presets, v9@7757 has " +
+              p.v9.validNames + "). Refusing Vanilla -> V9 to prevent wiping pages 24..30 and presets.",
+          };
+        }
+        if (p.legacy.validNames === 0 && p.v7.validNames > 0) {
+          return {
+            blocked: true,
+            suggestedFrom: "v7",
+            reason:
+              lbl + ": appears to be a V7/V8 (2992-slot) save (legacy@6095 has 0 valid presets, v7@7738 has " +
+              p.v7.validNames + "). Refusing Vanilla -> V9 to prevent wiping pages 24..30 and presets; switch to Legacy V7/V8 -> V9 mode.",
+          };
+        }
+        if (p.legacy.validNames === 0 && hasClean2992_2999) {
+          return {
+            blocked: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": legacy@6095 has 0 valid presets, but Page 30 tail (slots 2992..2999) holds " +
+              s.used2992_2999 + " valid item(s) with 0 invalid entries — likely already a V9 (3000-slot) save with unnamed presets. Refusing Vanilla -> V9.",
+          };
+        }
+        if (p.legacy.validNames === 0 && hasClean2300_2991) {
+          return {
+            blocked: true,
+            suggestedFrom: "v7",
+            reason:
+              lbl + ": legacy@6095 has 0 valid presets, but Pages 24..30 (slots 2300..2991) hold " +
+              s.used2300_2991 + " valid item(s) with 0 invalid entries — likely a V7/V8 (2992-slot) or V9 save with unnamed or R2-cleared presets. Refusing Vanilla -> V9 to prevent silently wiping Pages 24..30.",
+          };
+        }
+        if (
+          p.legacy.validNames === 0 &&
+          s.used2300_2991 === 0 &&
+          s.used2992_2999 === 0 &&
+          (p.v7.nonZeroRecords > 0 || p.v9.nonZeroRecords > 0)
+        ) {
+          return {
+            blocked: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": legacy@6095 has 0 valid presets and slots 2300..2999 are empty, but non-zero preset bytes exist at V7/V9 offsets (v7@7738=" +
+              p.v7.nonZeroRecords + ", v9@7757=" + p.v9.nonZeroRecords + ") — may be a V7/V9 save with unnamed or R2-cleared presets. Refusing Vanilla -> V9.",
+          };
+        }
+      } else if (from === "v7") {
+        if (p.v7.validNames === 0 && p.v9.validNames > 0) {
+          return {
+            blocked: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": already appears to be a V9 (3000-slot) save (v7@7738 has 0 valid presets, v9@7757 has " +
+              p.v9.validNames + "). Refusing V7 -> V9 to prevent shifting V9 presets by +19 B.",
+          };
+        }
+        if (p.v7.validNames === 0 && p.legacy.validNames > 0) {
+          return {
+            blocked: true,
+            suggestedFrom: "legacy",
+            reason:
+              lbl + ": appears to be a vanilla legacy (2300-slot) save (legacy@6095 has " +
+              p.legacy.validNames + " valid presets, v7@7738 has 0). Switch to Vanilla -> " + to.toUpperCase() + " mode.",
+          };
+        }
+        if (p.v7.validNames === 0 && hasClean2992_2999) {
+          return {
+            blocked: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": v7@7738 has 0 valid presets, but slots 2992..2999 hold " +
+              s.used2992_2999 + " valid item(s) with 0 invalid entries — likely already a V9 (3000-slot) save with unnamed presets. Refusing V7 -> V9.",
+          };
+        }
+      }
+      return { blocked: false, suggestedFrom: null, reason: null };
+    }
+
+    function migrateHunterBlock(view, options) {
+      const opts = options || {};
+      const from = opts.from || "legacy";
+      const to = opts.to || "v9";
+      const force = Boolean(opts.force);
+      const slotLabel = opts.slotLabel || "hunter";
+      const tr = validateTransition(from, to);
+      const fromInfo = tr.fromInfo;
+      const toInfo = tr.toInfo;
+      const u8 = view.u8;
+      const base = view.base;
+
+      const beforeInspection = inspectHunterBlock(view);
+      if (!force) {
+        const guard = checkMigrationGuard(beforeInspection, from, to, slotLabel);
+        if (guard.blocked) throw new Error(guard.reason);
+      }
+
+      const presetBytes = toInfo.presetCount * ITEM_PRESET_RECORD_SIZE;
+      const tailStart = toInfo.presetStart + presetBytes;
+      const blockBefore = new Uint8Array(u8.subarray(base, base + BLOCK_SIZE));
+
+      const origSlots = new Array(fromInfo.slotCount);
+      for (let i = 0; i < fromInfo.slotCount; i += 1) {
+        origSlots[i] = readItemBoxSlot(view, from, i);
+      }
+
+      let phantomBefore = 0;
+      let oobBefore = 0;
+      let id0Before = 0;
+      for (let i = fromInfo.slotCount; i < toInfo.slotCount; i += 1) {
+        const s = readItemBoxSlot(view, to, i);
+        if (s.id !== 0 || s.count !== 0) {
+          phantomBefore += 1;
+          if (s.count > 0 && s.id > ITEM_ID_MAX) oobBefore += 1;
+          if (s.count > 0 && s.id === 0) id0Before += 1;
+        }
+      }
+
+      // Copy source presets BEFORE clearing or writing (handles overlap cleanly)
+      const presets14 = new Uint8Array(
+        u8.subarray(base + fromInfo.presetStart, base + fromInfo.presetStart + presetBytes),
+      );
+
+      for (let i = fromInfo.slotCount; i < toInfo.slotCount; i += 1) {
+        writeItemBoxSlot(view, to, i, { id: 0, count: 0 });
+      }
+
+      u8.set(presets14, base + toInfo.presetStart);
+      u8.fill(0, base + tailStart, base + POUCH_BASE);
+
+      // Strict readback verification
+      for (let i = 0; i < fromInfo.slotCount; i += 1) {
+        const after = readItemBoxSlot(view, to, i);
+        if (after.id !== origSlots[i].id || after.count !== origSlots[i].count) {
+          throw new Error("Verification failed: slot " + i + " changed");
+        }
+      }
+      for (let i = fromInfo.slotCount; i < toInfo.slotCount; i += 1) {
+        const after = readItemBoxSlot(view, to, i);
+        if (after.id !== 0 || after.count !== 0) {
+          throw new Error("Verification failed: newly cleared slot " + i + " is non-zero");
+        }
+      }
+      for (let k = 0; k < presetBytes; k += 1) {
+        if (u8[base + toInfo.presetStart + k] !== presets14[k]) {
+          throw new Error("Verification failed: preset byte " + k + " mismatch");
+        }
+      }
+      for (let off = tailStart; off < POUCH_BASE; off += 1) {
+        if (u8[base + off] !== 0) {
+          throw new Error("Verification failed: tail byte charOff+" + off + " not zero");
+        }
+      }
+      const protectedBeforeEnd = from === "legacy" ? 6094 : 7738;
+      for (let off = 0; off < protectedBeforeEnd; off += 1) {
+        if (u8[base + off] !== blockBefore[off]) {
+          throw new Error("Verification failed: protected byte charOff+" + off + " changed");
+        }
+      }
+      if (from === "legacy" && (u8[base + 6094] & 0x0f) !== (blockBefore[6094] & 0x0f)) {
+        throw new Error("Verification failed: slot 2299 low 4 bits at charOff+6094 changed");
+      }
+      for (let off = POUCH_BASE; off < BLOCK_SIZE; off += 1) {
+        if (u8[base + off] !== blockBefore[off]) {
+          throw new Error("Verification failed: post-pouch byte charOff+" + off + " changed");
+        }
+      }
+
+      return {
+        from,
+        to,
+        name: beforeInspection.name,
+        hr: beforeInspection.hr,
+        playtime: beforeInspection.playtime,
+        preservedSlots: fromInfo.slotCount,
+        clearedSlots: toInfo.slotCount - fromInfo.slotCount,
+        phantomBefore,
+        oobBefore,
+        id0Before,
+        presetsRelocated: toInfo.presetCount,
+        tailZeroedBytes: POUCH_BASE - tailStart,
+        warnings: beforeInspection.warnings,
+      };
+    }
+
+    function migrateSaveBuffer(inputBuf, slotSelOrOpts, maybeOpts) {
+      let slotSel = "all";
+      let opts = maybeOpts || {};
+      if (slotSelOrOpts !== null && typeof slotSelOrOpts === "object") {
+        opts = slotSelOrOpts;
+        slotSel = opts.slot !== undefined ? opts.slot : (opts.slotSel !== undefined ? opts.slotSel : "all");
+      } else if (slotSelOrOpts !== undefined) {
+        slotSel = slotSelOrOpts;
+      }
+      const slotFrom = opts.slotFrom && typeof opts.slotFrom === "object" ? opts.slotFrom : null;
+      const from = opts.from || "legacy";
+      const to = opts.to || "v9";
+      const force = Boolean(opts.force);
+      if (!slotFrom) {
+        validateTransition(from, to);
+      } else if (to !== "v7" && to !== "v9") {
+        throw new RangeError('unsupported to layout "' + String(to) + '"');
+      }
+
+      const orig = inputBuf instanceof Uint8Array
+        ? new Uint8Array(inputBuf.buffer, inputBuf.byteOffset, inputBuf.byteLength)
+        : new Uint8Array(inputBuf);
+      const out = new Uint8Array(orig);
+      let container;
+      if (out.length === SYSTEM_SIZE) container = openSystem(out);
+      else if (out.length === HNT_SIZE) container = openHnt(out);
+      else {
+        throw new RangeError(
+          "Unsupported save size " + out.length + " B (expected Switch system " +
+          SYSTEM_SIZE + " B or .hnt " + HNT_SIZE + " B)",
+        );
+      }
+
+      let indices;
+      if (slotSel === "all") {
+        indices = container.slots.map(function (s) { return s.index; });
+      } else {
+        const parsed = Number(slotSel);
+        if (!Number.isInteger(parsed) || parsed < 0 || parsed >= container.slots.length) {
+          throw new RangeError("invalid slot index: " + String(slotSel));
+        }
+        indices = [parsed];
+      }
+
+      const reports = [];
+      const skippedIndices = [];
+      let migratedCount = 0;
+      for (let i = 0; i < indices.length; i += 1) {
+        const idx = indices[i];
+        if (container.kind === "system" && out[0x28 + idx] === 0 && slotSel === "all") {
+          reports.push({ slot: idx, skipped: true, reason: "slot-used flag 0" });
+          skippedIndices.push(idx);
+          continue;
+        }
+        const slotMode = slotFrom
+          ? (slotFrom[idx] !== undefined ? slotFrom[idx] : (slotFrom[String(idx)] !== undefined ? slotFrom[String(idx)] : "skip"))
+          : from;
+        if (slotMode === "skip") {
+          reports.push({ slot: idx, skipped: true, reason: "skipped by per-slot selection" });
+          skippedIndices.push(idx);
+          continue;
+        }
+        validateTransition(slotMode, to);
+        const view = hunterView(container, idx);
+        const slotLabel = container.kind === "hnt" ? "Single (.hnt)" : "Slot " + (idx + 1);
+        const r = migrateHunterBlock(view, { from: slotMode, to, force, slotLabel });
+        reports.push(Object.assign({ slot: idx, skipped: false }, r));
+        migratedCount += 1;
+      }
+
+      if (slotFrom && migratedCount === 0) {
+        throw new Error("No active slots selected for migration (all slots are set to skip).");
+      }
+
+      for (let i = 0; i < skippedIndices.length; i += 1) {
+        const idx = skippedIndices[i];
+        const base = container.slots[idx].blockOff;
+        for (let off = 0; off < BLOCK_SIZE; off += 1) {
+          if (out[base + off] !== orig[base + off]) {
+            throw new Error("Verification failed: skipped slot " + idx + " changed at charOff+" + off);
+          }
+        }
+      }
+
+      return { out, kind: container.kind, from: slotFrom ? "per-slot" : from, to, reports };
+    }
+    // === MIGRATOR_CORE_END ===
+
+    // --- UI controller ---
+    const state = {
+      rawBytes: null,
+      fileName: "",
+      inspection: null,
+      mode: "legacy-v9",
+      slotPlan: { 0: "skip", 1: "skip", 2: "skip" },
+      loadGeneration: 0,
+      lastMigratedBytes: null,
+      lastDownloadName: "",
+    };
+
+    const $ = function (id) { return document.getElementById(id); };
+    const dom = {
+      dropzone: $("dropzone"),
+      fileInput: $("file-input"),
+      loadError: $("load-error"),
+      fileMeta: $("file-meta"),
+      metaName: $("meta-name"),
+      metaKind: $("meta-kind"),
+      metaSize: $("meta-size"),
+      metaOutname: $("meta-outname"),
+      diagSection: $("diag-section"),
+      banners: $("banners"),
+      diagTbody: $("diag-tbody"),
+      migrateSection: $("migrate-section"),
+      modeCardLegacy: $("mode-card-legacy"),
+      modeCardV7: $("mode-card-v7"),
+      modeCardPerSlot: $("mode-card-perslot"),
+      btnMigrate: $("btn-migrate"),
+      btnRedownload: $("btn-redownload"),
+      overrideWrap: $("override-wrap"),
+      forceCheck: $("force-check"),
+      resultBox: $("result-box"),
+    };
+
+    function el(tag, attrs, children) {
+      const node = document.createElement(tag);
+      if (attrs) {
+        for (const k of Object.keys(attrs)) {
+          const v = attrs[k];
+          if (v === undefined || v === null || v === false) continue;
+          if (k === "class") node.className = v;
+          else if (k === "text") node.textContent = String(v);
+          else if (k === "onclick") node.addEventListener("click", v);
+          else node.setAttribute(k, String(v));
+        }
+      }
+      if (children) {
+        const list = Array.isArray(children) ? children : [children];
+        for (const ch of list) {
+          if (ch === undefined || ch === null || ch === false) continue;
+          node.appendChild(ch instanceof Node ? ch : document.createTextNode(String(ch)));
+        }
+      }
+      return node;
+    }
+
+    function formatPlaytime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return h + "h " + String(m).padStart(2, "0") + "m " + String(s).padStart(2, "0") + "s";
+    }
+
+    function getModePair() {
+      return state.mode === "v7-v9" ? { from: "v7", to: "v9" } : { from: "legacy", to: "v9" };
+    }
+
+    function downloadFilename() {
+      if (!state.inspection) return "system";
+      if (state.inspection.kind === "system") return "system";
+      return state.fileName || "hunter.hnt";
+    }
+
+    function buildAutoSlotPlan(insp) {
+      const plan = {};
+      for (const s of insp.slots) {
+        if (!s.active) {
+          plan[s.slot] = "skip";
+        } else if (s.detectedLayout === "legacy") {
+          plan[s.slot] = "legacy";
+        } else if (s.detectedLayout === "v7") {
+          plan[s.slot] = "v7";
+        } else {
+          // v9, empty, unknown, ambiguous -> default to skip (fail-closed; user picks explicitly if needed)
+          plan[s.slot] = "skip";
+        }
+      }
+      return plan;
+    }
+
+    function hideLoadedPanels() {
+      dom.fileMeta.classList.add("hidden");
+      dom.diagSection.classList.add("hidden");
+      dom.migrateSection.classList.add("hidden");
+    }
+
+    function setMode(newMode) {
+      if (newMode === "per-slot" && state.inspection && state.inspection.kind === "system") {
+        state.mode = "per-slot";
+      } else if (newMode === "v7-v9") {
+        state.mode = "v7-v9";
+      } else {
+        state.mode = "legacy-v9";
+      }
+      const radios = document.querySelectorAll('input[name="mode"]');
+      for (const r of radios) r.checked = r.value === state.mode;
+      dom.modeCardLegacy.classList.toggle("active", state.mode === "legacy-v9");
+      dom.modeCardV7.classList.toggle("active", state.mode === "v7-v9");
+      dom.modeCardPerSlot.classList.toggle("active", state.mode === "per-slot");
+      dom.forceCheck.checked = false;
+      state.lastMigratedBytes = null;
+      dom.btnRedownload.classList.add("hidden");
+      dom.resultBox.classList.add("hidden");
+      renderDiagnostics();
+    }
+
+    function statusBadge(slotInfo) {
+      if (!slotInfo.active) {
+        return el("span", { class: "badge badge-muted", text: "Empty / Inactive (flag 0)" });
+      }
+      const hasCorrupt = slotInfo.slots.ghost2300 > 0 || slotInfo.slots.oob2300 > 0 || slotInfo.slots.zeroCount2300 > 0;
+      const layoutMap = {
+        legacy: { cls: "badge-info", text: "Vanilla (Legacy 2300)" },
+        v7: { cls: "badge-warn", text: "V7/V8 (2992)" },
+        v9: { cls: "badge-ok", text: "Already V9 (3000)" },
+        ambiguous: { cls: "badge-err", text: "Ambiguous Presets" },
+        empty: { cls: "badge-muted", text: "New / Empty" },
+        unknown: { cls: "badge-muted", text: "No Named Presets" },
+      };
+      const base = layoutMap[slotInfo.detectedLayout] || layoutMap.unknown;
+      const wrap = el("div");
+      wrap.appendChild(el("span", { class: "badge " + base.cls, text: base.text }));
+      if (hasCorrupt) {
+        wrap.appendChild(el("div", { style: "margin-top:4px;" }, [
+          el("span", { class: "badge badge-err", text: "Warning: Invalid Slots in P1-23" }),
+        ]));
+      }
+      return wrap;
+    }
+
+    function addBanner(kind, title, lines, actions) {
+      const node = el("div", { class: "banner banner-" + kind }, [
+        el("p", { class: "banner-title", text: title }),
+      ]);
+      for (const line of lines) {
+        node.appendChild(el("p", { text: line }));
+      }
+      if (actions && actions.length > 0) {
+        const bar = el("div", { class: "banner-actions" }, actions);
+        node.appendChild(bar);
+      }
+      dom.banners.appendChild(node);
+    }
+
+    function renderDiagnostics() {
+      if (!state.inspection) return;
+      const insp = state.inspection;
+      const isSystem = insp.kind === "system";
+      dom.modeCardPerSlot.classList.toggle("hidden", !isSystem);
+      if (!isSystem && state.mode === "per-slot") {
+        state.mode = "legacy-v9";
+        for (const r of document.querySelectorAll('input[name="mode"]')) r.checked = r.value === state.mode;
+        dom.modeCardLegacy.classList.add("active");
+        dom.modeCardV7.classList.remove("active");
+        dom.modeCardPerSlot.classList.remove("active");
+      }
+      const pair = getModePair();
+
+      dom.metaName.textContent = state.fileName;
+      dom.metaKind.textContent = isSystem ? "Switch system container (3 slots)" : "Single hunter block (.hnt)";
+      dom.metaSize.textContent = insp.byteLength.toLocaleString("en-US") + " B";
+      dom.metaOutname.textContent = downloadFilename();
+      dom.fileMeta.classList.remove("hidden");
+      dom.diagSection.classList.remove("hidden");
+      dom.migrateSection.classList.remove("hidden");
+
+      dom.diagTbody.replaceChildren();
+      dom.banners.replaceChildren();
+
+      const activeSlots = insp.slots.filter(function (s) { return s.active; });
+      const activeLayoutKinds = new Set();
+      let hasGhostOrOob = false;
+      let hasV7Active = false;
+      let hasV9Active = false;
+      let hasLegacyActive = false;
+
+      for (const s of activeSlots) {
+        if (s.detectedLayout === "legacy" || s.detectedLayout === "v7" || s.detectedLayout === "v9") {
+          activeLayoutKinds.add(s.detectedLayout);
+        } else {
+          const gProbe = checkMigrationGuard(s, "legacy", "v9");
+          if (gProbe.blocked) {
+            activeLayoutKinds.add(gProbe.suggestedFrom === "v7" ? "v7" : "v9");
+          }
+        }
+        if (s.detectedLayout === "v7") hasV7Active = true;
+        if (s.detectedLayout === "v9") hasV9Active = true;
+        if (s.detectedLayout === "legacy") hasLegacyActive = true;
+        if (s.slots.ghost2300 > 0 || s.slots.oob2300 > 0 || s.slots.zeroCount2300 > 0) {
+          hasGhostOrOob = true;
+        }
+      }
+      const isMixedSystem = isSystem && activeSlots.length > 1 && activeLayoutKinds.size > 1;
+
+      const guardBlocks = [];
+      let selectedToMigrate = 0;
+      const perSlotSummary = [];
+
+      for (const s of insp.slots) {
+        const slotLbl = isSystem ? "Slot " + (s.slot + 1) : "Single (.hnt)";
+        const flagText = s.usedFlag === null ? "Single (.hnt)" : (s.usedFlag ? "Active (" + s.usedFlag + ")" : "Empty (0)");
+        const p1_23 = s.slots.used2300 + " used" +
+          (s.slots.invalid2300 > 0
+            ? " [INVALID: ghost=" + s.slots.ghost2300 + ", oob=" + s.slots.oob2300 + ", zero=" + s.slots.zeroCount2300 + "]"
+            : " (clean)");
+        const p24_30 = "2300..2991: " + s.slots.used2300_2991 + " | 2992..2999: " + s.slots.used2992_2999;
+
+        const presetCell = el("td");
+        presetCell.appendChild(el("div", { class: "mono", text: "Legacy@6095: " + s.presets.legacy.validNames + "/24" }));
+        presetCell.appendChild(el("div", { class: "mono", text: "V7@7738: " + s.presets.v7.validNames + "/14" }));
+        presetCell.appendChild(el("div", { class: "mono", text: "V9@7757: " + s.presets.v9.validNames + "/14" }));
+
+        const actionCell = el("td");
+        if (!s.active) {
+          actionCell.appendChild(el("span", { class: "small", text: "Skip (inactive)" }));
+        } else if (state.mode === "per-slot") {
+          const curPlan = state.slotPlan[s.slot] || "skip";
+          const sel = el("select", { class: "slot-select", "aria-label": slotLbl + " action" }, [
+            el("option", { value: "legacy", text: "Vanilla 2300 -> V9" }),
+            el("option", { value: "v7", text: "V7/V8 2992 -> V9" }),
+            el("option", { value: "skip", text: "Skip / Keep Untouched" }),
+          ]);
+          sel.value = curPlan;
+          sel.addEventListener("change", function () {
+            state.slotPlan[s.slot] = sel.value;
+            dom.forceCheck.checked = false;
+            state.lastMigratedBytes = null;
+            dom.btnRedownload.classList.add("hidden");
+            dom.resultBox.classList.add("hidden");
+            renderDiagnostics();
+          });
+          actionCell.appendChild(sel);
+          if (curPlan !== "skip") {
+            selectedToMigrate += 1;
+            perSlotSummary.push(slotLbl + ": " + (curPlan === "v7" ? "V7->V9" : "Vanilla->V9"));
+            const g = checkMigrationGuard(s, curPlan, "v9", slotLbl);
+            if (g.blocked) guardBlocks.push({ slot: s.slot, guard: g });
+          }
+        } else {
+          selectedToMigrate += 1;
+          actionCell.appendChild(el("span", {
+            class: "small",
+            text: state.mode === "v7-v9" ? "V7/V8 -> V9" : "Vanilla -> V9",
+          }));
+          const g = checkMigrationGuard(s, pair.from, pair.to, slotLbl);
+          if (g.blocked) guardBlocks.push({ slot: s.slot, guard: g });
+        }
+
+        const row = el("tr", {}, [
+          el("td", { text: slotLbl }),
+          el("td", { text: flagText }),
+          el("td", { text: s.name || "(empty)" }),
+          el("td", { text: s.active ? "HR " + s.hr + " / " + formatPlaytime(s.playtime) : "-" }),
+          el("td", { text: s.active ? p1_23 : "-" }),
+          el("td", { text: s.active ? p24_30 : "-" }),
+          presetCell,
+          el("td", {}, [statusBadge(s)]),
+          actionCell,
+        ]);
+        dom.diagTbody.appendChild(row);
+      }
+
+      if (hasGhostOrOob) {
+        addBanner(
+          "err",
+          "Warning: Invalid / Ghost / Out-of-Range slots detected in Pages 1-23! / 警告：第 1-23 页存在幽灵或越界槽位",
+          [
+            "One or more active hunter slots contain invalid entries (id=0 with count>0, id>=2991, or count>99) inside Pages 1-23 (slots 0..2299).",
+            "This typically happens if the save was sorted in-game while an unmigrated or mismatched box-expansion patch was active. If you have a clean vanilla backup from before sorting, prefer migrating that backup instead!",
+            "如果这是在未迁移时整理道具箱而受损的存档，建议改用更早的干净原版备份进行迁移。",
+          ],
+        );
+      }
+
+      const forbidSingleModeForce = isMixedSystem && state.mode !== "per-slot";
+
+      if (guardBlocks.length > 0 || forbidSingleModeForce) {
+        const actions = [];
+        const allSuggestV7 = guardBlocks.length > 0 && guardBlocks.every(function (b) { return b.guard.suggestedFrom === "v7"; });
+        const allSuggestLegacy = guardBlocks.length > 0 && guardBlocks.every(function (b) { return b.guard.suggestedFrom === "legacy"; });
+
+        if (isMixedSystem && state.mode !== "per-slot") {
+          actions.push(
+            el("button", {
+              type: "button",
+              class: "primary",
+              text: "Switch to Per-Slot Mixed Mode (auto-fill detected slots) / 切换到逐槽混合模式",
+              onclick: function () {
+                state.slotPlan = buildAutoSlotPlan(insp);
+                setMode("per-slot");
+              },
+            }),
+          );
+        } else if (!isMixedSystem && state.mode === "legacy-v9" && allSuggestV7 && !hasLegacyActive && !hasV9Active) {
+          actions.push(
+            el("button", {
+              type: "button",
+              class: "primary",
+              text: "Switch to Legacy V7/V8 -> V9 Mode / 一键切换到 V7/V8 升级模式",
+              onclick: function () { setMode("v7-v9"); },
+            }),
+          );
+        } else if (!isMixedSystem && state.mode === "v7-v9" && allSuggestLegacy && !hasV7Active && !hasV9Active) {
+          actions.push(
+            el("button", {
+              type: "button",
+              class: "primary",
+              text: "Switch to Vanilla 2300 -> V9 Mode / 一键切换到原版迁移模式",
+              onclick: function () { setMode("legacy-v9"); },
+            }),
+          );
+        }
+
+        const reasons = guardBlocks.map(function (b) { return b.guard.reason; });
+        if (isMixedSystem && state.mode !== "per-slot") {
+          reasons.push(
+            "Mixed-layout multi-slot system detected! Different hunter slots use different layouts, so a single global mode (or --force) would corrupt mismatched slots. Switch to Per-Slot Mixed Mode above to migrate each slot safely. / 检测到多槽位混合布局！统一模式会损坏不匹配的槽位，请点击上方按钮切换到「逐槽混合模式」。",
+          );
+        } else if (hasV9Active && !isMixedSystem) {
+          reasons.push("This save already uses the V9 3000-slot layout. You do NOT need to migrate it again! / 该存档已是 V9 3000 格布局，无需重复迁移。");
+        }
+        addBanner(
+          "warn",
+          "Safety Guard Active: Selected migration mode does not match this save / 安全防护：当前迁移模式与存档布局不匹配",
+          reasons,
+          actions,
+        );
+      } else if (activeSlots.length === 0) {
+        addBanner(
+          "warn",
+          "No active hunter slots detected / 未检测到有效猎人槽位",
+          ["All system slot-used flags (0x28..0x2A) are 0. Double-check that you selected the right system file."],
+        );
+      } else if (state.mode === "per-slot" && selectedToMigrate === 0) {
+        addBanner(
+          "info",
+          "Per-Slot Mode: No slots selected to migrate / 逐槽模式：当前所有槽位均设为跳过",
+          [
+            "Choose Vanilla 2300 -> V9 or V7/V8 2992 -> V9 in the Action column above for any slot that needs migration. Slots already in V9 should remain Skip.",
+          ],
+        );
+      } else {
+        const modeDesc = state.mode === "per-slot"
+          ? "Per-Slot Mixed Mode (" + perSlotSummary.join(", ") + ")"
+          : (state.mode === "v7-v9" ? "V7/V8 2992 -> V9 3000" : "Vanilla 2300 -> V9 3000");
+        addBanner(
+          "ok",
+          "Ready to migrate (" + modeDesc + ") / 检查通过，可以开始迁移",
+          [
+            "Ready to migrate " + selectedToMigrate + " slot(s) and leave any skipped/inactive slots untouched. Click the button below to migrate, run full readback verification, and download \"" + downloadFilename() + "\".",
+          ],
+        );
+      }
+
+      const showOverride = guardBlocks.length > 0 && !forbidSingleModeForce;
+      if (!showOverride) dom.forceCheck.checked = false;
+      dom.overrideWrap.classList.toggle("hidden", !showOverride);
+      dom.btnMigrate.disabled =
+        activeSlots.length === 0 ||
+        selectedToMigrate === 0 ||
+        forbidSingleModeForce ||
+        (guardBlocks.length > 0 && !dom.forceCheck.checked);
+    }
+
+    function triggerDownload(bytes, filename) {
+      const blob = new Blob([bytes], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = el("a", { href: url, download: filename, class: "hidden" });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
+    }
+
+    async function handleFile(file) {
+      const gen = ++state.loadGeneration;
+      dom.loadError.classList.add("hidden");
+      dom.resultBox.classList.add("hidden");
+      dom.btnRedownload.classList.add("hidden");
+      state.lastMigratedBytes = null;
+      state.rawBytes = null;
+      state.inspection = null;
+      dom.forceCheck.checked = false;
+
+      if (!file) {
+        hideLoadedPanels();
+        return;
+      }
+      // Reject wrong-size files BEFORE arrayBuffer() to avoid OOM if a user drops a multi-GB ROM
+      if (file.size !== SYSTEM_SIZE && file.size !== HNT_SIZE) {
+        hideLoadedPanels();
+        dom.loadError.textContent =
+          'Rejected file "' + (file.name || "unknown") + '" (' + file.size.toLocaleString("en-US") +
+          " B): unsupported save size (expected Switch system " + SYSTEM_SIZE.toLocaleString("en-US") +
+          " B or .hnt " + HNT_SIZE.toLocaleString("en-US") + " B).";
+        dom.loadError.classList.remove("hidden");
+        return;
+      }
+
+      let bytes;
+      try {
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } catch (err) {
+        if (gen !== state.loadGeneration) return;
+        hideLoadedPanels();
+        dom.loadError.textContent = "Failed to read file: " + err.message;
+        dom.loadError.classList.remove("hidden");
+        return;
+      }
+      if (gen !== state.loadGeneration) return;
+
+      try {
+        const insp = inspectSaveBuffer(bytes);
+        state.rawBytes = bytes;
+        state.fileName = file.name || (insp.kind === "system" ? "system" : "hunter.hnt");
+        state.inspection = insp;
+        state.slotPlan = buildAutoSlotPlan(insp);
+        renderDiagnostics();
+      } catch (err) {
+        hideLoadedPanels();
+        dom.loadError.textContent =
+          'Rejected file "' + (file.name || "unknown") + '" (' + bytes.length.toLocaleString("en-US") + " B): " + err.message;
+        dom.loadError.classList.remove("hidden");
+      }
+    }
+
+    function handleMigrate() {
+      if (!state.rawBytes || !state.inspection) return;
+      dom.resultBox.classList.add("hidden");
+      const pair = getModePair();
+      const force = dom.forceCheck.checked;
+      const migrateOpts = state.mode === "per-slot"
+        ? { slotFrom: Object.assign({}, state.slotPlan), to: "v9", force }
+        : { from: pair.from, to: pair.to, force };
+      try {
+        const res = migrateSaveBuffer(state.rawBytes, "all", migrateOpts);
+        const outName = downloadFilename();
+        state.lastMigratedBytes = res.out;
+        state.lastDownloadName = outName;
+        dom.btnRedownload.classList.remove("hidden");
+        triggerDownload(res.out, outName);
+
+        dom.resultBox.className = "banner banner-ok";
+        dom.resultBox.replaceChildren();
+        dom.resultBox.appendChild(
+          el("p", {
+            class: "banner-title",
+            text: "Migration & Readback Verification PASSED! Downloading \"" + outName + "\" (" + res.out.length.toLocaleString("en-US") + " B) / 迁移与全量回读校验通过！",
+          }),
+        );
+        const ul = el("ul", { class: "checklist" });
+        for (const r of res.reports) {
+          const slotLbl = res.kind === "hnt" ? "Single (.hnt)" : "Slot " + (r.slot + 1);
+          if (r.skipped) {
+            ul.appendChild(el("li", { text: slotLbl + ": skipped (" + r.reason + "; verified byte-exact untouched)" }));
+          } else {
+            ul.appendChild(
+              el("li", {
+                text:
+                  slotLbl + " [" + r.from + " -> " + r.to + '] ("' + (r.name || "") + '", HR ' + r.hr + "): preserved " +
+                  r.preservedSlots + " slots bit-exact, cleared " + r.phantomBefore +
+                  " non-zero entries across " + r.clearedSlots + " new slots (oob=" + r.oobBefore +
+                  ", ghost=" + r.id0Before + "), relocated " + r.presetsRelocated +
+                  " item presets -> charOff+7757, zeroed " + r.tailZeroedBytes + " B tail, Pouch & Equipment untouched.",
+              }),
+            );
+          }
+        }
+        dom.resultBox.appendChild(ul);
+        const nextStepText = res.kind === "system"
+          ? 'Next step: keep your backup safe, place "' + outName +
+            '" into Eden Save Data folder, and enable ONLY the new V9 1.4.0.pchtxt (disable old V7/V8). / 下一步：保留原备份，将下载的 "' +
+            outName + '" 放入 Eden Save Data 目录，且只启用新版 V9 1.4.0.pchtxt（禁用旧版 V7/V8）。'
+          : 'Next step: keep your backup safe. "' + outName +
+            '" is a single-hunter .hnt block (Eden Save Data loads "system", not bare .hnt files; import it back into your container/manager workflow as needed) and enable ONLY the new V9 1.4.0.pchtxt. / 下一步：保留原备份。"' +
+            outName + '" 为单角色 .hnt 裸块（Eden 存档目录直接读取的是 system 而非 .hnt，请按需导入容器），并确保只启用新版 V9 1.4.0.pchtxt。';
+        dom.resultBox.appendChild(el("p", { text: nextStepText }));
+        dom.resultBox.classList.remove("hidden");
+      } catch (err) {
+        dom.resultBox.className = "banner banner-err";
+        dom.resultBox.replaceChildren();
+        dom.resultBox.appendChild(el("p", { class: "banner-title", text: "Migration Blocked / Failed" }));
+        dom.resultBox.appendChild(el("p", { text: err.message }));
+        dom.resultBox.classList.remove("hidden");
+      }
+    }
+
+    // Wire events
+    dom.dropzone.addEventListener("click", function () { dom.fileInput.click(); });
+    dom.dropzone.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        dom.fileInput.click();
+      }
+    });
+    dom.dropzone.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      dom.dropzone.classList.add("dragover");
+    });
+    dom.dropzone.addEventListener("dragleave", function () {
+      dom.dropzone.classList.remove("dragover");
+    });
+    dom.dropzone.addEventListener("drop", function (e) {
+      e.preventDefault();
+      dom.dropzone.classList.remove("dragover");
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) void handleFile(file);
+    });
+    dom.fileInput.addEventListener("change", function () {
+      const file = dom.fileInput.files && dom.fileInput.files[0];
+      if (file) void handleFile(file);
+      dom.fileInput.value = "";
+    });
+    for (const radio of document.querySelectorAll('input[name="mode"]')) {
+      radio.addEventListener("change", function () { setMode(radio.value); });
+    }
+    dom.forceCheck.addEventListener("change", function () {
+      if (!state.inspection) return;
+      renderDiagnostics();
+    });
+    dom.btnMigrate.addEventListener("click", handleMigrate);
+    dom.btnRedownload.addEventListener("click", function () {
+      if (state.lastMigratedBytes) triggerDownload(state.lastMigratedBytes, state.lastDownloadName);
+    });
+  })();
+  </script>
+</body>
+</html>
