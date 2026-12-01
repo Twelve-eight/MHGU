@@ -2,19 +2,22 @@
 // SPDX-License-Identifier: MIT
 // Losslessly migrate MHGU Switch `system` (5,159,100 B) or `.hnt` (1,177,760 B) saves
 // between item-box layouts:
-//   - legacy -> v9 (default): 2300 slots / 24 presets (@6095) -> 3000 slots / 14 presets (@7757) + 38 B zero tail
+//   - legacy -> v9 (default): 2300 slots / 24 presets (@6095) -> 3000 slots / 14 presets (@7757) + 38 B zero tail (drops vanilla presets 15..24)
 //   - v7     -> v9          : 2992 slots / 14 presets (@7738) -> 3000 slots / 14 presets (@7757) + 38 B zero tail
-//   - legacy -> v7          : 2300 slots / 24 presets (@6095) -> 2992 slots / 14 presets (@7738) + 57 B zero tail
+//   - legacy -> v7          : 2300 slots / 24 presets (@6095) -> 2992 slots / 14 presets (@7738) + 57 B zero tail (drops vanilla presets 15..24)
+//   - v9/v7  -> legacy      : 3000/2992 -> 2300 slots / 14 presets (@6095) + 1700 B zeroed presets 15..24 (STRICTLY when Pages 24..30 are empty)
 //
 // Usage:
-//   node tools/migrate-save-v7.mjs <input-system-or-hnt> --out <output-path> [--from=legacy|v7] [--to=v9|v7] [--slot=0|1|2|all] [--force]
-//   node tools/migrate-save-v7.mjs <mixed-system> --out <output-path> --slot-from=0:v7,1:legacy,2:skip [--to=v9|v7] [--force]
+//   node tools/migrate-save-v7.mjs <input-system-or-hnt> --out <output-path> [--from=legacy|v7|v9] [--to=v9|v7|legacy] [--slot=0|1|2|all] [--accept-preset-loss] [--force]
+//   node tools/migrate-save-v7.mjs <mixed-system> --out <output-path> --slot-from=0:v7,1:legacy,2:skip [--to=v9|v7|legacy] [--accept-preset-loss] [--force]
 //   node tools/migrate-save-v7.mjs --inspect <input-system-or-hnt>
 //   node tools/migrate-save-v7.mjs --selftest [sample-path ...]
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   openSystem,
@@ -123,6 +126,7 @@ export function inspectHunterBlock(view) {
 
   const presets = {
     legacy: detectPresetsAt(u8, base, LEGACY.presetStart, LEGACY.presetCount),
+    legacyDropped15_24: detectPresetsAt(u8, base, LEGACY.presetStart + 14 * ITEM_PRESET_RECORD_SIZE, 10),
     v7: detectPresetsAt(u8, base, V7.presetStart, V7.presetCount),
     v9: detectPresetsAt(u8, base, V9.presetStart, V9.presetCount),
   };
@@ -215,26 +219,81 @@ export function inspectSaveBuffer(inputBuf) {
 }
 
 function validateTransition(from, to) {
-  if (from !== "legacy" && from !== "v7") {
-    throw new RangeError(`unsupported --from layout "${String(from)}" (expected "legacy" or "v7")`);
+  if (from !== "legacy" && from !== "v7" && from !== "v9") {
+    throw new RangeError(`unsupported --from layout "${String(from)}" (expected "legacy", "v7", or "v9")`);
   }
-  if (to !== "v7" && to !== "v9") {
-    throw new RangeError(`unsupported --to layout "${String(to)}" (expected "v9" or "v7")`);
+  if (to !== "v7" && to !== "v9" && to !== "legacy") {
+    throw new RangeError(`unsupported --to layout "${String(to)}" (expected "v9", "v7", or "legacy")`);
   }
   const fromInfo = itemBoxInfo(from);
   const toInfo = itemBoxInfo(to);
-  if (toInfo.slotCount <= fromInfo.slotCount) {
-    throw new RangeError(`unsupported migration direction ${from} -> ${to} (only legacy->v9, v7->v9, legacy->v7 are supported)`);
+  const isUpgrade =
+    (from === "legacy" && (to === "v9" || to === "v7")) ||
+    (from === "v7" && to === "v9");
+  const isDowngrade = (from === "v9" || from === "v7") && to === "legacy";
+  if (!isUpgrade && !isDowngrade) {
+    throw new RangeError(
+      `unsupported migration direction ${from} -> ${to} (supported: legacy->v9, v7->v9, legacy->v7, v9->legacy, v7->legacy)`,
+    );
   }
-  return { fromInfo, toInfo };
+  return { fromInfo, toInfo, isDowngrade };
 }
 
 export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") {
   const p = inspection.presets;
   const s = inspection.slots;
+  const hasClean2300_2991 =
+    s.used2300_2991 > 0 && s.ghost2300_2991 === 0 && s.oob2300_2991 === 0 && s.zeroCount2300_2991 === 0;
+  const hasClean2992_2999 =
+    s.used2992_2999 > 0 && s.ghost2992_2999 === 0 && s.oob2992_2999 === 0 && s.zeroCount2992_2999 === 0;
+  if (to === "legacy") {
+    if (from === "v9" && p.v9.validNames === 0 && p.v7.validNames === 0 && p.legacy.validNames > 0) {
+      return {
+        blocked: true,
+        nonOverridable: true,
+        suggestedFrom: null,
+        reason:
+          `${slotLabel}: already appears to be a vanilla legacy (2300-slot) save ` +
+          `(legacy@6095 has ${p.legacy.validNames} valid presets, v9@7757 has 0). Refusing v9 -> legacy to avoid overwriting legacy presets with zeros.`,
+      };
+    }
+    if (from === "v7" && p.v7.validNames === 0 && p.v9.validNames === 0 && p.legacy.validNames > 0) {
+      return {
+        blocked: true,
+        nonOverridable: true,
+        suggestedFrom: null,
+        reason:
+          `${slotLabel}: already appears to be a vanilla legacy (2300-slot) save ` +
+          `(legacy@6095 has ${p.legacy.validNames} valid presets, v7@7738 has 0). Refusing v7 -> legacy to avoid overwriting legacy presets with zeros.`,
+      };
+    }
+    const extraUsed = from === "v9" ? (s.used2300_2991 + s.used2992_2999) : s.used2300_2991;
+    if (extraUsed > 0) {
+      return {
+        blocked: true,
+        nonOverridable: true,
+        suggestedFrom: null,
+        reason:
+          `${slotLabel}: cannot downgrade ${from} -> legacy while Pages 24..30 still hold ${extraUsed} non-empty slot(s) ` +
+          `(2300..2991=${s.used2300_2991}, 2992..2999=${s.used2992_2999}). ` +
+          "Empty Pages 24..30 in-game first (or restore your original vanilla backup); downgrading with items in Pages 24..30 is unconditionally blocked to prevent data loss.",
+      };
+    }
+    if (from === "v7" && p.v7.validNames === 0 && hasClean2992_2999) {
+      return {
+        blocked: true,
+        nonOverridable: true,
+        suggestedFrom: "v9",
+        reason:
+          `${slotLabel}: cannot downgrade v7 -> legacy because Pages 24..30 slots 2992..2999 hold ${s.used2992_2999} valid item(s) with 0 V7 presets (looks like a 0-preset V9 save). ` +
+          "Empty Pages 24..30 in-game first (or restore your original vanilla backup).",
+      };
+    }
+  }
   if (inspection.detectedLayout === "ambiguous") {
     return {
       blocked: true,
+      nonOverridable: false,
       suggestedFrom: null,
       reason:
         `${slotLabel}: valid UTF-8 preset names exist at multiple offsets ` +
@@ -243,15 +302,35 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
         "inspect your save or pass --force only after confirming which layout to keep.",
     };
   }
-  const hasClean2300_2991 =
-    s.used2300_2991 > 0 && s.ghost2300_2991 === 0 && s.oob2300_2991 === 0 && s.zeroCount2300_2991 === 0;
-  const hasClean2992_2999 =
-    s.used2992_2999 > 0 && s.ghost2992_2999 === 0 && s.oob2992_2999 === 0 && s.zeroCount2992_2999 === 0;
+  if (to === "legacy") {
+    if (from === "v9" && p.v9.validNames === 0 && p.v7.validNames > 0) {
+      return {
+        blocked: true,
+        nonOverridable: false,
+        suggestedFrom: "v7",
+        reason:
+          `${slotLabel}: appears to be a V7/V8 (2992-slot) save ` +
+          `(v7@7738 has ${p.v7.validNames} valid presets, v9@7757 has 0). Use --from=v7 --to=legacy instead.`,
+      };
+    }
+    if (from === "v7" && p.v7.validNames === 0 && p.v9.validNames > 0) {
+      return {
+        blocked: true,
+        nonOverridable: false,
+        suggestedFrom: "v9",
+        reason:
+          `${slotLabel}: appears to be a V9 (3000-slot) save ` +
+          `(v9@7757 has ${p.v9.validNames} valid presets, v7@7738 has 0). Use --from=v9 --to=legacy instead.`,
+      };
+    }
+    return { blocked: false, nonOverridable: false, suggestedFrom: null, reason: null };
+  }
 
   if (from === "legacy") {
     if (p.legacy.validNames === 0 && p.v9.validNames > 0) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: null,
         reason:
           `${slotLabel}: already appears to be a V9 (3000-slot) save ` +
@@ -263,6 +342,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.legacy.validNames === 0 && p.v7.validNames > 0) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: "v7",
         reason:
           `${slotLabel}: appears to be a V7/V8 (2992-slot) save ` +
@@ -274,6 +354,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.legacy.validNames === 0 && hasClean2992_2999) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: null,
         reason:
           `${slotLabel}: legacy@6095 has 0 valid presets, but Page 30 tail (slots 2992..2999) holds ` +
@@ -284,6 +365,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.legacy.validNames === 0 && hasClean2300_2991) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: "v7",
         reason:
           `${slotLabel}: legacy@6095 has 0 valid presets, but Pages 24..30 (slots 2300..2991) hold ` +
@@ -299,6 +381,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     ) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: null,
         reason:
           `${slotLabel}: legacy@6095 has 0 valid presets and slots 2300..2999 are empty, ` +
@@ -310,6 +393,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.v7.validNames === 0 && p.v9.validNames > 0) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: null,
         reason:
           `${slotLabel}: already appears to be a V9 (3000-slot) save ` +
@@ -320,6 +404,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.v7.validNames === 0 && p.legacy.validNames > 0) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: "legacy",
         reason:
           `${slotLabel}: appears to be a vanilla legacy (2300-slot) save ` +
@@ -330,6 +415,7 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
     if (p.v7.validNames === 0 && hasClean2992_2999) {
       return {
         blocked: true,
+        nonOverridable: false,
         suggestedFrom: null,
         reason:
           `${slotLabel}: v7@7738 has 0 valid presets, but slots 2992..2999 hold ` +
@@ -338,30 +424,126 @@ export function checkMigrationGuard(inspection, from, to, slotLabel = "hunter") 
       };
     }
   }
-  return { blocked: false, suggestedFrom: null, reason: null };
+  return { blocked: false, nonOverridable: false, suggestedFrom: null, reason: null };
 }
 
 export function migrateHunterBlock(view, options = {}) {
   const from = options.from ?? "legacy";
   const to = options.to ?? "v9";
   const force = Boolean(options.force);
+  const acceptPresetLoss = Boolean(options.acceptPresetLoss);
+  const requirePresetLossConfirm = options.requirePresetLossConfirm !== false;
   const slotLabel = options.slotLabel ?? "hunter";
 
-  const { fromInfo, toInfo } = validateTransition(from, to);
+  const { fromInfo, toInfo, isDowngrade } = validateTransition(from, to);
   const u8 = view.u8;
   const base = view.base;
 
   const beforeInspection = inspectHunterBlock(view);
-  if (!force) {
-    const guard = checkMigrationGuard(beforeInspection, from, to, slotLabel);
-    if (guard.blocked) {
-      throw new Error(guard.reason);
+  const guard = checkMigrationGuard(beforeInspection, from, to, slotLabel);
+  if (guard.blocked && (guard.nonOverridable || !force)) {
+    throw new Error(guard.reason);
+  }
+
+  const blockBefore = new Uint8Array(u8.subarray(base, base + BLOCK_SIZE));
+
+  // Downgrade path (v9/v7 -> legacy): strictly requires Pages 24..30 to be 100% empty (fail-closed even with --force!)
+  if (isDowngrade) {
+    let nonEmptyExtra = 0;
+    for (let i = LEGACY.slotCount; i < fromInfo.slotCount; i++) {
+      const s = readItemBoxSlot(view, from, i);
+      if (s.id !== 0 || s.count !== 0) nonEmptyExtra++;
     }
+    if (nonEmptyExtra > 0) {
+      throw new Error(
+        `${slotLabel}: refusing ${from} -> legacy downgrade because ${nonEmptyExtra} slot(s) in Pages 24..30 (${LEGACY.slotCount}..${fromInfo.slotCount - 1}) are non-empty; empty them in-game first`,
+      );
+    }
+    if ((u8[base + 6094] & 0xf0) !== 0) {
+      throw new Error(
+        `${slotLabel}: refusing ${from} -> legacy downgrade because high 4 bits at charOff+6094 are non-zero (0x${u8[base + 6094].toString(16)})`,
+      );
+    }
+    const origSlots = new Array(LEGACY.slotCount);
+    for (let i = 0; i < LEGACY.slotCount; i++) {
+      origSlots[i] = readItemBoxSlot(view, from, i);
+    }
+    const presetBytes = fromInfo.presetCount * ITEM_PRESET_RECORD_SIZE; // 14 * 170 = 2380
+    const presets14 = new Uint8Array(
+      u8.subarray(base + fromInfo.presetStart, base + fromInfo.presetStart + presetBytes),
+    );
+    const emptyPresetsStart = LEGACY.presetStart + presetBytes; // 6095 + 2380 = 8475
+    u8.set(presets14, base + LEGACY.presetStart);
+    u8.fill(0, base + emptyPresetsStart, base + POUCH_START);
+
+    // Strict readback verification
+    for (let i = 0; i < LEGACY.slotCount; i++) {
+      const after = readItemBoxSlot(view, "legacy", i);
+      if (after.id !== origSlots[i].id || after.count !== origSlots[i].count) {
+        throw new Error(
+          `downgrade verification failed: slot ${i} changed (${origSlots[i].id}x${origSlots[i].count} -> ${after.id}x${after.count})`,
+        );
+      }
+    }
+    for (let k = 0; k < presetBytes; k++) {
+      if (u8[base + LEGACY.presetStart + k] !== presets14[k]) {
+        throw new Error(`downgrade verification failed: preset byte ${k} mismatch`);
+      }
+    }
+    for (let off = emptyPresetsStart; off < POUCH_START; off++) {
+      if (u8[base + off] !== 0) {
+        throw new Error(`downgrade verification failed: empty preset byte charOff+${off} not zero`);
+      }
+    }
+    for (let off = 0; off < 6095; off++) {
+      if (u8[base + off] !== blockBefore[off]) {
+        throw new Error(`downgrade verification failed: protected byte charOff+${off} changed`);
+      }
+    }
+    for (let off = POUCH_START; off < BLOCK_SIZE; off++) {
+      if (u8[base + off] !== blockBefore[off]) {
+        throw new Error(`downgrade verification failed: post-pouch byte charOff+${off} changed`);
+      }
+    }
+    return {
+      from,
+      to,
+      direction: "downgrade",
+      name: beforeInspection.name,
+      hr: beforeInspection.hr,
+      playtime: beforeInspection.playtime,
+      preservedSlots: LEGACY.slotCount,
+      clearedSlots: 0,
+      phantomBefore: 0,
+      oobBefore: 0,
+      id0Before: 0,
+      presetsRelocated: fromInfo.presetCount,
+      presetsDropped15_24: { validNames: 0, nonZeroRecords: 0, sampleNames: [] },
+      tailZeroedBytes: POUCH_START - emptyPresetsStart,
+      warnings: beforeInspection.warnings,
+      beforeInspection,
+    };
+  }
+
+  // Upgrade path: detect Vanilla Item Set Presets 15..24 (charOff+8475..10174) data loss
+  const presetsDropped15_24 = from === "legacy"
+    ? beforeInspection.presets.legacyDropped15_24
+    : { validNames: 0, nonZeroRecords: 0, sampleNames: [] };
+  const hasDroppedPresets = presetsDropped15_24.validNames > 0 || presetsDropped15_24.nonZeroRecords > 0;
+  if (requirePresetLossConfirm && !acceptPresetLoss && hasDroppedPresets) {
+    const sampleStr = presetsDropped15_24.sampleNames.length > 0
+      ? ` (${presetsDropped15_24.sampleNames.map((x) => `#${x.index + 15} "${x.name}"`).join(", ")})`
+      : "";
+    throw new Error(
+      `${slotLabel}: vanilla Item Set Presets 15..24 contain data (` +
+      `${presetsDropped15_24.validNames} named / ${presetsDropped15_24.nonZeroRecords} non-zero records${sampleStr}) ` +
+      `which will be PERMANENTLY DROPPED by ${from} -> ${to} (only Presets 1..14 are kept). ` +
+      "Keep your original backup and pass --accept-preset-loss to confirm.",
+    );
   }
 
   const presetBytes = toInfo.presetCount * ITEM_PRESET_RECORD_SIZE; // 14 * 170 = 2380
   const tailStart = toInfo.presetStart + presetBytes;               // 10118 (v7) or 10137 (v9)
-  const blockBefore = new Uint8Array(u8.subarray(base, base + BLOCK_SIZE));
 
   // Snapshot original preserved item slots (0..fromInfo.slotCount-1) for strict post-verification
   const origSlots = new Array(fromInfo.slotCount);
@@ -446,6 +628,7 @@ export function migrateHunterBlock(view, options = {}) {
   return {
     from,
     to,
+    direction: "upgrade",
     name: beforeInspection.name,
     hr: beforeInspection.hr,
     playtime: beforeInspection.playtime,
@@ -455,6 +638,7 @@ export function migrateHunterBlock(view, options = {}) {
     oobBefore,
     id0Before,
     presetsRelocated: toInfo.presetCount,
+    presetsDropped15_24,
     tailZeroedBytes: POUCH_START - tailStart,
     warnings: beforeInspection.warnings,
     beforeInspection,
@@ -475,10 +659,12 @@ export function migrateSaveBuffer(inputBuf, slotSelOrOpts = "all", maybeOpts = {
   const from = opts.from ?? "legacy";
   const to = opts.to ?? "v9";
   const force = Boolean(opts.force);
+  const acceptPresetLoss = Boolean(opts.acceptPresetLoss);
+  const requirePresetLossConfirm = opts.requirePresetLossConfirm !== false;
   if (!slotFrom) {
     validateTransition(from, to);
-  } else if (to !== "v7" && to !== "v9") {
-    throw new RangeError(`unsupported --to layout "${String(to)}" (expected "v9" or "v7")`);
+  } else if (to !== "v7" && to !== "v9" && to !== "legacy") {
+    throw new RangeError(`unsupported --to layout "${String(to)}" (expected "v9", "v7", or "legacy")`);
   }
 
   const orig = inputBuf instanceof Uint8Array
@@ -522,7 +708,14 @@ export function migrateSaveBuffer(inputBuf, slotSelOrOpts = "all", maybeOpts = {
     }
     validateTransition(slotMode, to);
     const view = hunterView(container, idx);
-    const r = migrateHunterBlock(view, { from: slotMode, to, force, slotLabel: `slot ${idx}` });
+    const r = migrateHunterBlock(view, {
+      from: slotMode,
+      to,
+      force,
+      acceptPresetLoss,
+      requirePresetLossConfirm,
+      slotLabel: `slot ${idx}`,
+    });
     reports.push({ slot: idx, skipped: false, ...r });
     migratedCount++;
   }
@@ -851,10 +1044,96 @@ function runSelftest(samplePaths) {
     throw new Error("selftest failed: skipped V9 slot changed bytes");
   }
 
+  // 1j. Vanilla Presets 15..24 loss warning/confirmation + safe --to=legacy downgrade + exact round-trip!
+  const synWith24 = new Uint8Array(synLegacy);
+  for (let p = 14; p < 24; p++) {
+    const off = LEGACY.presetStart + p * ITEM_PRESET_RECORD_SIZE;
+    synWith24.set(enc.encode(`ExtraSet${p + 1}`), off);
+    // Realistic binary preset item pairs (u16 itemId, u16 count) rather than printable ASCII bytes
+    for (let k = ITEM_PRESET_NAME_SIZE; k < ITEM_PRESET_RECORD_SIZE; k += 4) {
+      synWith24[off + k] = (p + 1) & 0xff;
+      synWith24[off + k + 1] = 0;
+      synWith24[off + k + 2] = 5;
+      synWith24[off + k + 3] = 0;
+    }
+  }
+  const insp24 = inspectSaveBuffer(synWith24).slots[0];
+  if (insp24.presets.legacyDropped15_24.validNames !== 10 || insp24.presets.legacyDropped15_24.nonZeroRecords !== 10) {
+    throw new Error(`selftest failed: expected 10 dropped presets in 15..24, got ${JSON.stringify(insp24.presets.legacyDropped15_24)}`);
+  }
+  assertThrows(
+    () => migrateSaveBuffer(synWith24, "all", { from: "legacy", to: "v9", requirePresetLossConfirm: true }),
+    /PERMANENTLY DROPPED/,
+    "legacy->v9 with presets 15..24 blocked without acceptPresetLoss",
+  );
+  const res24Ack = migrateSaveBuffer(synWith24, "all", {
+    from: "legacy",
+    to: "v9",
+    requirePresetLossConfirm: true,
+    acceptPresetLoss: true,
+  });
+  if (res24Ack.reports[0].presetsDropped15_24.validNames !== 10) {
+    throw new Error("selftest failed: expected presetsDropped15_24.validNames === 10 in report");
+  }
+
+  // Exact round-trip downgrade: (synLegacy [presets 15..24 empty] -> v9) -> legacy MUST be byte-identical to synLegacy!
+  const resDown9 = migrateSaveBuffer(resL9.out, "all", { from: "v9", to: "legacy" });
+  if (!bytesEqual(resDown9.out, synLegacy)) {
+    throw new Error("selftest failed: (legacy->v9)->legacy round-trip did not reproduce exact original vanilla save!");
+  }
+  // Exact round-trip downgrade: (synLegacy -> v7) -> legacy MUST be byte-identical to synLegacy!
+  const resDown7 = migrateSaveBuffer(resL7.out, "all", { from: "v7", to: "legacy" });
+  if (!bytesEqual(resDown7.out, synLegacy)) {
+    throw new Error("selftest failed: (legacy->v7)->legacy round-trip did not reproduce exact original vanilla save!");
+  }
+  // Downgrade MUST refuse unconditionally (EVEN WITH force: true!) when Pages 24..30 hold any item!
+  const synV9NonEmptyP24 = new Uint8Array(resL9.out);
+  writeItemBoxSlot(hunterView(openHnt(synV9NonEmptyP24), 0), "v9", 2999, { id: 1, count: 1 });
+  assertThrows(
+    () => migrateSaveBuffer(synV9NonEmptyP24, "all", { from: "v9", to: "legacy", force: true }),
+    /Pages 24\.\.30/,
+    "v9->legacy blocked even with force=true when slot 2999 is non-empty",
+  );
+  assertThrows(
+    () => migrateSaveBuffer(synV7, "all", { from: "v7", to: "legacy", force: true }),
+    /Pages 24\.\.30/,
+    "v7->legacy blocked even with force=true when slots 2300/2991 are non-empty",
+  );
+  // Downgrade guard rejects already-legacy & ambiguous non-empty P24..30 as nonOverridable
+  assertThrows(
+    () => migrateSaveBuffer(synLegacy, "all", { from: "v9", to: "legacy" }),
+    /already appears to be a vanilla legacy/,
+    "v9->legacy blocked on vanilla legacy save",
+  );
+  if (!checkMigrationGuard(inspectSaveBuffer(synLegacy).slots[0], "v9", "legacy").nonOverridable) {
+    throw new Error("selftest failed: v9->legacy guard on vanilla legacy must be nonOverridable");
+  }
+  if (!checkMigrationGuard(inspectSaveBuffer(synAmbiguous).slots[0], "v9", "legacy").nonOverridable) {
+    throw new Error("selftest failed: v9->legacy guard on ambiguous non-empty P24..30 must be nonOverridable");
+  }
+  // --force MUST NOT silently bypass presets 15..24 confirmation, and default API is fail-closed!
+  assertThrows(
+    () => migrateSaveBuffer(synWith24, "all", { from: "legacy", to: "v9" }),
+    /PERMANENTLY DROPPED/,
+    "default API must fail-closed on presets 15..24 without acceptPresetLoss",
+  );
+  assertThrows(
+    () => migrateSaveBuffer(synWith24, "all", { from: "legacy", to: "v9", force: true }),
+    /PERMANENTLY DROPPED/,
+    "force=true must not bypass presets 15..24 loss confirmation",
+  );
+  // 0-preset V9 with item only in 2992..2999 MUST be blocked on v7->legacy (nonOverridable)
+  assertThrows(
+    () => migrateSaveBuffer(synUnnamedV9, "all", { from: "v7", to: "legacy", force: true }),
+    /2992\.\.2999/,
+    "v7->legacy blocked even with force=true on 0-preset V9 holding items in 2992..2999",
+  );
+
   console.log(
     `SELFTEST synthetic PASS: legacy->v9 (phantom=${resL9.reports[0].phantomBefore}->0, slot2299=${s2299.id}x${s2299.count}), ` +
       `legacy->v7, v7->v9 (slot2991=${s2991.id}x${s2991.count}, overlap presets14 OK), commutativity exact, ` +
-      `double-migration + 0-preset V7/V9 guards OK, per-slot mixed system migration OK, ghost warning OK`,
+      `double-migration + 0-preset V7/V9 guards OK, per-slot mixed system migration OK, ghost warning OK, ` +
+      `presets 15..24 loss confirm OK, v9/v7->legacy round-trip & non-empty P24..30 hard block OK`,
   );
 
   // 1i. Cross-check tools/migrate-save.html core engine byte-for-byte against CLI
@@ -862,6 +1141,8 @@ function runSelftest(samplePaths) {
     const htmlL9 = htmlCore.migrateSaveBuffer(synLegacy, "all", { from: "legacy", to: "v9" });
     const htmlL7 = htmlCore.migrateSaveBuffer(synLegacy, "all", { from: "legacy", to: "v7" });
     const html79 = htmlCore.migrateSaveBuffer(synV7, "all", { from: "v7", to: "v9" });
+    const htmlDown9 = htmlCore.migrateSaveBuffer(resL9.out, "all", { from: "v9", to: "legacy" });
+    const htmlDown7 = htmlCore.migrateSaveBuffer(resL7.out, "all", { from: "v7", to: "legacy" });
     const htmlMixed = htmlCore.migrateSaveBuffer(synMixedSys, "all", {
       slotFrom: { 0: "v7", 1: "legacy", 2: "skip" },
       to: "v9",
@@ -869,7 +1150,35 @@ function runSelftest(samplePaths) {
     if (!bytesEqual(htmlL9.out, resL9.out)) throw new Error("HTML parity failed on synthetic legacy->v9");
     if (!bytesEqual(htmlL7.out, resL7.out)) throw new Error("HTML parity failed on synthetic legacy->v7");
     if (!bytesEqual(html79.out, res7to9.out)) throw new Error("HTML parity failed on synthetic v7->v9");
+    if (!bytesEqual(htmlDown9.out, synLegacy)) throw new Error("HTML parity failed on synthetic v9->legacy round-trip");
+    if (!bytesEqual(htmlDown7.out, synLegacy)) throw new Error("HTML parity failed on synthetic v7->legacy round-trip");
     if (!bytesEqual(htmlMixed.out, mixedRes.out)) throw new Error("HTML parity failed on synthetic per-slot mixed system");
+    assertThrows(
+      () => htmlCore.migrateSaveBuffer(synWith24, "all", { from: "legacy", to: "v9" }),
+      /PERMANENTLY DROPPED/,
+      "HTML default API must fail-closed on presets 15..24 without acceptPresetLoss",
+    );
+    assertThrows(
+      () => htmlCore.migrateSaveBuffer(synWith24, "all", { from: "legacy", to: "v9", force: true }),
+      /PERMANENTLY DROPPED/,
+      "HTML legacy->v9 with presets 15..24 blocked even with force=true without acceptPresetLoss",
+    );
+    assertThrows(
+      () => htmlCore.migrateSaveBuffer(synUnnamedV9, "all", { from: "v7", to: "legacy", force: true }),
+      /2992\.\.2999/,
+      "HTML v7->legacy blocked even with force=true on 0-preset V9 holding items in 2992..2999",
+    );
+    if (!htmlCore.checkMigrationGuard(htmlCore.inspectSaveBuffer(synLegacy).slots[0], "v9", "legacy").nonOverridable) {
+      throw new Error("HTML selftest failed: v9->legacy guard on vanilla legacy must be nonOverridable");
+    }
+    if (!htmlCore.checkMigrationGuard(htmlCore.inspectSaveBuffer(synAmbiguous).slots[0], "v9", "legacy").nonOverridable) {
+      throw new Error("HTML selftest failed: v9->legacy guard on ambiguous non-empty P24..30 must be nonOverridable");
+    }
+    assertThrows(
+      () => htmlCore.migrateSaveBuffer(synV9NonEmptyP24, "all", { from: "v9", to: "legacy", force: true }),
+      /Pages 24\.\.30/,
+      "HTML v9->legacy blocked even with force=true when slot 2999 is non-empty",
+    );
     assertThrows(
       () => htmlCore.migrateSaveBuffer(resL9.out, "all", { from: "legacy", to: "v9" }),
       /V9/,
@@ -900,7 +1209,76 @@ function runSelftest(samplePaths) {
       /multiple offsets/,
       "HTML ambiguous presets blocked on v7->v9",
     );
-    console.log("SELFTEST HTML parity PASS: tools/migrate-save.html core matches CLI byte-for-byte on legacy->v9, legacy->v7, v7->v9, per-slot mixed, 0-preset & ambiguous guards");
+    console.log("SELFTEST HTML parity PASS: tools/migrate-save.html core matches CLI byte-for-byte on legacy->v9, legacy->v7, v7->v9, v9/v7->legacy, per-slot mixed, presets 15..24 loss confirm, 0-preset & ambiguous guards");
+  }
+
+  // 1k. CLI subprocess smoke test: --accept-preset-loss enforcement & --force in-place auto-backup (cleaned up)
+  {
+    const tmpRoot = process.env.TEMP || process.env.TMP || os.tmpdir();
+    const tmpDir = fs.mkdtempSync(path.join(tmpRoot, "mhgu-mig-cli-"));
+    try {
+      const scriptSelf = fileURLToPath(import.meta.url);
+      const in24 = path.join(tmpDir, "with24.hnt");
+      const out24 = path.join(tmpDir, "with24_v9.hnt");
+      fs.writeFileSync(in24, synWith24);
+      let blocked = false;
+      try {
+        execFileSync(process.execPath, [scriptSelf, in24, "--out", out24], { stdio: "pipe" });
+      } catch (e) {
+        blocked = /PERMANENTLY DROPPED/.test(String(e.stderr || e.stdout || e.message));
+      }
+      if (!blocked) throw new Error("CLI selftest failed: expected exit!=0 without --accept-preset-loss");
+      let blockedWithForce = false;
+      try {
+        execFileSync(process.execPath, [scriptSelf, in24, "--out", out24, "--force"], { stdio: "pipe" });
+      } catch (e) {
+        blockedWithForce = /PERMANENTLY DROPPED/.test(String(e.stderr || e.stdout || e.message));
+      }
+      if (!blockedWithForce) throw new Error("CLI selftest failed: --force must NOT bypass --accept-preset-loss");
+      execFileSync(process.execPath, [scriptSelf, in24, "--out", out24, "--accept-preset-loss"], { stdio: "pipe" });
+      if (!bytesEqual(fs.readFileSync(out24), res24Ack.out)) {
+        throw new Error("CLI selftest failed: --accept-preset-loss output mismatch");
+      }
+      // In-place --force MUST auto-create a .bak.* preserving the exact original input bytes!
+      const inPlace = path.join(tmpDir, "inplace.hnt");
+      fs.writeFileSync(inPlace, synLegacy);
+      execFileSync(process.execPath, [scriptSelf, inPlace, "--out", inPlace, "--force"], { stdio: "pipe" });
+      const baks = fs.readdirSync(tmpDir).filter((f) => f.startsWith("inplace.hnt.bak."));
+      if (baks.length !== 1) throw new Error(`CLI selftest failed: expected 1 auto-backup file, got ${baks.length}`);
+      if (!bytesEqual(fs.readFileSync(path.join(tmpDir, baks[0])), synLegacy)) {
+        throw new Error("CLI selftest failed: --force auto-backup bytes do not match original input");
+      }
+      if (!bytesEqual(fs.readFileSync(inPlace), resL9.out)) {
+        throw new Error("CLI selftest failed: --force in-place migrated bytes mismatch");
+      }
+      if (process.platform === "win32") {
+        // Windows case-insensitive in-place overwrite MUST still be blocked without --force and auto-backed-up with --force!
+        const caseIn = path.join(tmpDir, "CaseTest.hnt");
+        const caseOut = path.join(tmpDir, "casetest.hnt");
+        fs.writeFileSync(caseIn, synLegacy);
+        let caseBlocked = false;
+        try {
+          execFileSync(process.execPath, [scriptSelf, caseIn, "--out", caseOut], { stdio: "pipe" });
+        } catch (e) {
+          caseBlocked = /in-place without --force/.test(String(e.stderr || e.stdout || e.message));
+        }
+        if (!caseBlocked) throw new Error("CLI selftest failed: Windows case-mismatch in-place overwrite was not blocked!");
+        if (!bytesEqual(fs.readFileSync(caseIn), synLegacy)) {
+          throw new Error("CLI selftest failed: Windows case-mismatch in-place modified input despite refusal!");
+        }
+        execFileSync(process.execPath, [scriptSelf, caseIn, "--out", caseOut, "--force"], { stdio: "pipe" });
+        const caseBaks = fs.readdirSync(tmpDir).filter((f) => /^casetest\.hnt\.bak\./i.test(f));
+        if (caseBaks.length !== 1) {
+          throw new Error(`CLI selftest failed: Windows case-mismatch --force expected 1 backup, got ${caseBaks.length}`);
+        }
+        if (!bytesEqual(fs.readFileSync(path.join(tmpDir, caseBaks[0])), synLegacy)) {
+          throw new Error("CLI selftest failed: Windows case-mismatch auto-backup bytes mismatch");
+        }
+      }
+      console.log("SELFTEST CLI PASS: --accept-preset-loss enforcement & --force in-place (incl. case-insensitive) auto-backup verified");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
 
   // 2. Optional real save samples (strictly read-only in memory!)
@@ -912,8 +1290,8 @@ function runSelftest(samplePaths) {
     const activeSlots = insp.slots.filter((s) => s.active);
     const layouts = new Set(activeSlots.map((s) => s.detectedLayout));
     if (layouts.size === 1 && layouts.has("legacy")) {
-      const rV9 = migrateSaveBuffer(raw, "all", { from: "legacy", to: "v9" });
-      const rV7 = migrateSaveBuffer(raw, "all", { from: "legacy", to: "v7" });
+      const rV9 = migrateSaveBuffer(raw, "all", { from: "legacy", to: "v9", acceptPresetLoss: true });
+      const rV7 = migrateSaveBuffer(raw, "all", { from: "legacy", to: "v7", acceptPresetLoss: true });
       const rTwoStep = migrateSaveBuffer(rV7.out, "all", { from: "v7", to: "v9" });
       if (!bytesEqual(rV9.out, rTwoStep.out)) {
         throw new Error(`selftest real[${label}]: (legacy->v7)->v9 != legacy->v9`);
@@ -924,7 +1302,7 @@ function runSelftest(samplePaths) {
         `real[${label}] double legacy->v9`,
       );
       if (htmlCore) {
-        const htmlOut = htmlCore.migrateSaveBuffer(raw, "all", { from: "legacy", to: "v9" });
+        const htmlOut = htmlCore.migrateSaveBuffer(raw, "all", { from: "legacy", to: "v9", acceptPresetLoss: true });
         if (!bytesEqual(htmlOut.out, rV9.out)) {
           throw new Error(`selftest real[${label}]: HTML parity mismatch on legacy->v9`);
         }
@@ -982,14 +1360,50 @@ function printInspection(filePath, insp) {
   console.log(`INSPECT ${filePath} (${insp.kind}, ${insp.byteLength} B)`);
   for (const s of insp.slots) {
     const flagStr = s.usedFlag === null ? "hnt" : `flag=${s.usedFlag}`;
+    const d15 = s.presets.legacyDropped15_24;
+    const dropInfo = (d15.validNames > 0 || d15.nonZeroRecords > 0)
+      ? ` dropped15..24=${d15.validNames}named/${d15.nonZeroRecords}nz`
+      : "";
     console.log(
       `  slot ${s.slot} [${flagStr}] name=${JSON.stringify(s.name)} HR=${s.hr} time=${formatPlaytime(s.playtime)} ` +
         `layout=${s.detectedLayout} box0..2299=${s.slots.used2300} (ghost=${s.slots.ghost2300},oob=${s.slots.oob2300},zero=${s.slots.zeroCount2300}) ` +
         `box2300..2991=${s.slots.used2300_2991} box2992..2999=${s.slots.used2992_2999} ` +
-        `presets(L=${s.presets.legacy.validNames}/24,V7=${s.presets.v7.validNames}/14,V9=${s.presets.v9.validNames}/14)`,
+        `presets(L=${s.presets.legacy.validNames}/24${dropInfo},V7=${s.presets.v7.validNames}/14,V9=${s.presets.v9.validNames}/14)`,
     );
     for (const w of s.warnings) console.log(`    WARNING: ${w}`);
   }
+}
+
+function isSameFilePath(a, b) {
+  const resA = path.resolve(a);
+  const resB = path.resolve(b);
+  if (resA === resB) return true;
+  if (process.platform === "win32" && resA.toLowerCase() === resB.toLowerCase()) return true;
+  try {
+    const stA = fs.statSync(resA, { bigint: true });
+    const stB = fs.statSync(resB, { bigint: true });
+    return stA.dev === stB.dev && stA.ino === stB.ino;
+  } catch {
+    return false;
+  }
+}
+
+function createAutoBackup(targetPath, originalBytes) {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const suffix = attempt === 0 ? stamp : `${stamp}-${attempt}`;
+    const bakPath = `${targetPath}.bak.${suffix}`;
+    try {
+      fs.writeFileSync(bakPath, originalBytes, { flag: "wx" });
+      return bakPath;
+    } catch (e) {
+      if (e && e.code === "EEXIST") continue;
+      throw e;
+    }
+  }
+  throw new Error(`could not allocate unique auto-backup path for ${targetPath}`);
 }
 
 function parseSlotFromArg(rawSpec) {
@@ -998,15 +1412,15 @@ function parseSlotFromArg(rawSpec) {
     const trimmed = part.trim();
     if (!trimmed) continue;
     const eq = trimmed.indexOf(":");
-    if (eq < 0) throw new RangeError(`invalid --slot-from entry "${trimmed}" (expected <slotIndex>:<legacy|v7|skip>)`);
+    if (eq < 0) throw new RangeError(`invalid --slot-from entry "${trimmed}" (expected <slotIndex>:<legacy|v7|v9|skip>)`);
     const idxStr = trimmed.slice(0, eq).trim();
     const mode = trimmed.slice(eq + 1).trim();
     if (!/^[0-2]$/.test(idxStr)) {
       throw new RangeError(`invalid slot index in --slot-from: "${trimmed}" (expected 0..2)`);
     }
     const idx = Number(idxStr);
-    if (mode !== "legacy" && mode !== "v7" && mode !== "skip") {
-      throw new RangeError(`invalid layout in --slot-from: "${trimmed}" (expected legacy, v7, or skip)`);
+    if (mode !== "legacy" && mode !== "v7" && mode !== "v9" && mode !== "skip") {
+      throw new RangeError(`invalid layout in --slot-from: "${trimmed}" (expected legacy, v7, v9, or skip)`);
     }
     if (Object.prototype.hasOwnProperty.call(map, idx)) {
       throw new RangeError(`duplicate slot ${idx} in --slot-from`);
@@ -1044,7 +1458,7 @@ function runCli() {
   const toArg = args.find((a) => a.startsWith("--to="));
   const slotArg = args.find((a) => a.startsWith("--slot="));
   if (fromArg && slotFromArg) {
-    console.error("ERROR: pass either --from=<legacy|v7> or --slot-from=<0:v7,1:legacy,...>, not both");
+    console.error("ERROR: pass either --from=<legacy|v7|v9> or --slot-from=<0:v7,1:legacy,...>, not both");
     process.exit(2);
   }
   const from = fromArg ? fromArg.slice("--from=".length) : "legacy";
@@ -1052,20 +1466,22 @@ function runCli() {
   const to = toArg ? toArg.slice("--to=".length) : "v9";
   const slotSel = slotArg ? slotArg.slice("--slot=".length) : "all";
   const force = args.includes("--force");
+  const acceptPresetLoss = args.includes("--accept-preset-loss");
   const inPath = args.find((a, i) => !a.startsWith("--") && i !== outIdx + 1);
 
   if (!inPath || !outPath) {
     console.error(
-      "usage: node tools/migrate-save-v7.mjs <input-system-or-hnt> --out <output-path> [--from=legacy|v7] [--to=v9|v7] [--slot=0|1|2|all] [--force]",
+      "usage: node tools/migrate-save-v7.mjs <input-system-or-hnt> --out <output-path> [--from=legacy|v7|v9] [--to=v9|v7|legacy] [--slot=0|1|2|all] [--accept-preset-loss] [--force]",
     );
     console.error(
-      "       node tools/migrate-save-v7.mjs <mixed-system> --out <output-path> --slot-from=0:v7,1:legacy,2:skip [--to=v9|v7] [--force]",
+      "       node tools/migrate-save-v7.mjs <mixed-system> --out <output-path> --slot-from=0:v7,1:legacy,2:skip [--to=v9|v7|legacy] [--accept-preset-loss] [--force]",
     );
     console.error("       node tools/migrate-save-v7.mjs --inspect <input-system-or-hnt>");
     console.error("       node tools/migrate-save-v7.mjs --selftest [sample-path ...]");
     process.exit(2);
   }
-  if (path.resolve(inPath) === path.resolve(outPath) && !force) {
+  const isInPlace = isSameFilePath(inPath, outPath);
+  if (isInPlace && !force) {
     console.error(
       "refusing to overwrite input in-place without --force; pass a different --out path and keep a backup",
     );
@@ -1073,22 +1489,49 @@ function runCli() {
   }
 
   const inputBuf = fs.readFileSync(inPath);
-  const { out, kind, reports } = migrateSaveBuffer(inputBuf, slotSel, { from, slotFrom, to, force });
+  const { out, kind, reports } = migrateSaveBuffer(inputBuf, slotSel, {
+    from,
+    slotFrom,
+    to,
+    force,
+    acceptPresetLoss,
+    requirePresetLossConfirm: true,
+  });
+  if (isInPlace) {
+    const bakPath = createAutoBackup(inPath, inputBuf);
+    console.log(`AUTO-BACKUP saved before in-place --force overwrite: ${bakPath}`);
+  }
   fs.writeFileSync(outPath, out);
   console.log(`MIGRATED ${kind} (${out.length} B) [${slotFrom ? "per-slot" : from} -> ${to}] -> ${outPath}`);
   for (const r of reports) {
     if (r.skipped) {
       console.log(`  slot ${r.slot}: skipped (${r.reason})`);
+    } else if (r.direction === "downgrade") {
+      console.log(
+        `  slot ${r.slot} [${r.from} -> ${r.to} DOWNGRADE] ("${r.name}", HR ${r.hr}): preserved ${r.preservedSlots} slots, ` +
+          `verified Pages 24..30 empty, relocated ${r.presetsRelocated} item presets -> charOff+6095, zeroed ${r.tailZeroedBytes} B presets 15..24`,
+      );
     } else {
+      const d15 = r.presetsDropped15_24;
+      const dropStr = (d15.validNames > 0 || d15.nonZeroRecords > 0)
+        ? `, DROPPED ${d15.validNames} named / ${d15.nonZeroRecords} non-zero vanilla preset(s) in slots 15..24`
+        : "";
       console.log(
         `  slot ${r.slot} [${r.from} -> ${r.to}] ("${r.name}", HR ${r.hr}): preserved ${r.preservedSlots} slots, ` +
           `cleared ${r.phantomBefore} non-zero entries across ${r.clearedSlots} new slots (oob=${r.oobBefore}, id0=${r.id0Before}), ` +
-          `relocated ${r.presetsRelocated} item presets, zeroed ${r.tailZeroedBytes} B tail`,
+          `relocated ${r.presetsRelocated} item presets${dropStr}, zeroed ${r.tailZeroedBytes} B tail`,
       );
       for (const w of r.warnings) {
         console.warn(`  WARNING [slot ${r.slot}]: ${w}`);
       }
     }
+  }
+  if (to === "v9" || to === "v7") {
+    console.log(
+      "NOTE: Keep your original vanilla backup! Loading a V9/V7 save WITHOUT the matching patch enabled causes vanilla MHGU " +
+      "to parse charOff+6095..10174 (Pages 24..30 + presets) as 24 vanilla presets and permanently corrupt them if saved. " +
+      "To revert later, restore your original backup (or empty Pages 24..30 in-game and run --from=v9 --to=legacy).",
+    );
   }
 }
 

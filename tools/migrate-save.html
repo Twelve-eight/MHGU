@@ -388,7 +388,23 @@
             </span>
           </span>
         </label>
+        <label id="mode-card-downgrade" class="mode-card">
+          <input type="radio" name="mode" value="v9-legacy">
+          <span>
+            <span class="mode-title">Downgrade V9 3000 -&gt; Vanilla 2300 (Pages 24-30 Must Be Empty)</span>
+            <span class="mode-desc">
+              Safe revert to unmodded vanilla MHGU: preserves Pages 1-23 and Item Presets 1-14 (moving them back to <code>6095</code>) and zeroes empty Presets 15-24.
+              Refuses unconditionally if any item remains in Pages 24-30.
+              <br>回退原版 2300 格（仅当第 24-30 页全空时放行，保留前 23 页与前 14 组预设）。
+            </span>
+          </span>
+        </label>
       </div>
+
+      <label id="preset-drop-wrap" class="override-box hidden" style="color: var(--warn-fg); font-weight: 600;">
+        <input id="confirm-preset-drop" type="checkbox">
+        <span id="preset-drop-label">I understand Vanilla Item Set Presets 15-24 will be permanently dropped (only Presets 1-14 are kept in V9) and I have kept my original vanilla backup. / 我已知晓原版第 15-24 组道具预设将被永久丢弃，且已保留原版备份。</span>
+      </label>
 
       <div class="controls-row">
         <button id="btn-migrate" type="button" class="primary">Migrate, Verify &amp; Download / 迁移校验并下载</button>
@@ -408,9 +424,10 @@
       <div class="banner banner-info" style="margin-bottom: 0;">
         <p class="banner-title">Before replacing your save in Eden / Switch Emulator (安装前必读)</p>
         <ul class="checklist">
-          <li><strong>Keep your original backup safe!</strong> Never overwrite your only vanilla backup. / 请妥善保留原始备份，切勿直接覆盖唯一原档。</li>
-          <li><strong>Use the exact filename <code>system</code>:</strong> Put the downloaded <code>system</code> file directly into Eden's Save Data directory (right-click MHGU -&gt; <em>Open Save Data Location</em>). Do not rename it to <code>.edited</code> or <code>system (1)</code> (if your browser adds <code>(1)</code>, rename it back to <code>system</code>). / 将下载的 <code>system</code> 放入 Eden 的 Save Data 目录（若浏览器自动加了 <code>(1)</code>，请改回精确文件名 <code>system</code>）。</li>
-          <li><strong>Enable ONLY the new V9 <code>1.4.0.pchtxt</code>:</strong> Disable or remove any older V7/V8 <code>1.4.0.pchtxt</code> patch before launching the game! Mixing V7/V8 patch with a V9 save (or V9 patch with an unmigrated save) will misalign presets and Pages 24-30. / 启动前请只启用新版 V9 <code>1.4.0.pchtxt</code>，务必禁用旧版 V7/V8 补丁！</li>
+          <li><strong>Keep your original backup safe &amp; NEVER load a V9 save without V9 enabled!</strong> Vanilla MHGU parses <code>charOff+6095..10174</code> (Pages 24-30 + V9 presets) as 24 vanilla presets, so saving once without the V9 patch permanently corrupts Pages 24-30 and presets. To revert later, restore your original backup (or empty Pages 24-30 in-game and use Downgrade mode). / <strong>请妥善保留原版备份，切勿在未启用 V9 补丁时直接加载 V9 存档</strong>（原版一旦保存会永久写坏第 24-30 页与预设；回退只能靠原备份，或先在游戏内清空第 24-30 页后再用本页回退模式）。</li>
+          <li><strong>Vanilla Item Set Presets 15-24 are dropped:</strong> V9 keeps Presets 1-14 only; Presets 15-24 (<code>charOff+8475..10174</code>) cannot fit alongside 3,000 slots. / V9 仅保留第 1-14 组道具个人组合，原版第 15-24 组将被永久丢弃。</li>
+          <li><strong>Use the exact filename <code>system</code>:</strong> Put the downloaded <code>system</code> file directly into Eden's Save Data directory (right-click MHGU -&gt; <em>Open Save Data Location</em>). Do not rename it to <code>.edited</code> or <code>system (1)</code> (if your browser adds <code>(1)</code>, rename it back to <code>system</code>; also remove or update any old <code>system_backup</code>). / 将下载的 <code>system</code> 放入 Eden 的 Save Data 目录（若浏览器自动加了 <code>(1)</code>，请改回精确文件名 <code>system</code>，并移走旧 <code>system_backup</code>）。</li>
+          <li><strong>Enable ONLY one V9 patch (<code>1.4.0.pchtxt</code> or <code>1.4.0-core-170w.pchtxt</code>):</strong> Disable or remove any older V7/V8 patch before launching the game! Mixing V7/V8 with a V9 save (or V9 with an unmigrated save) will misalign presets and Pages 24-30. / 启动前请只启用一份新版 V9 补丁，务必禁用所有旧版 V7/V8 补丁！</li>
         </ul>
       </div>
     </section>
@@ -690,6 +707,7 @@
 
       const presets = {
         legacy: detectPresetsAt(view.u8, view.base, LEGACY.presetStart, LEGACY.presetCount),
+        legacyDropped15_24: detectPresetsAt(view.u8, view.base, LEGACY.presetStart + 14 * ITEM_PRESET_RECORD_SIZE, 10),
         v7: detectPresetsAt(view.u8, view.base, V7.presetStart, V7.presetCount),
         v9: detectPresetsAt(view.u8, view.base, V9.presetStart, V9.presetCount),
       };
@@ -781,27 +799,80 @@
     }
 
     function validateTransition(from, to) {
-      if (from !== "legacy" && from !== "v7") {
+      if (from !== "legacy" && from !== "v7" && from !== "v9") {
         throw new RangeError('unsupported from layout "' + String(from) + '"');
       }
-      if (to !== "v7" && to !== "v9") {
+      if (to !== "v7" && to !== "v9" && to !== "legacy") {
         throw new RangeError('unsupported to layout "' + String(to) + '"');
       }
       const fromInfo = itemBoxInfo(from);
       const toInfo = itemBoxInfo(to);
-      if (toInfo.slotCount <= fromInfo.slotCount) {
+      const isUpgrade =
+        (from === "legacy" && (to === "v9" || to === "v7")) ||
+        (from === "v7" && to === "v9");
+      const isDowngrade = (from === "v9" || from === "v7") && to === "legacy";
+      if (!isUpgrade && !isDowngrade) {
         throw new RangeError("unsupported migration direction " + from + " -> " + to);
       }
-      return { fromInfo, toInfo };
+      return { fromInfo, toInfo, isDowngrade };
     }
 
     function checkMigrationGuard(inspection, from, to, slotLabel) {
       const lbl = slotLabel || "hunter";
       const p = inspection.presets;
       const s = inspection.slots;
+      const hasClean2300_2991 =
+        s.used2300_2991 > 0 && s.ghost2300_2991 === 0 && s.oob2300_2991 === 0 && s.zeroCount2300_2991 === 0;
+      const hasClean2992_2999 =
+        s.used2992_2999 > 0 && s.ghost2992_2999 === 0 && s.oob2992_2999 === 0 && s.zeroCount2992_2999 === 0;
+      if (to === "legacy") {
+        if (from === "v9" && p.v9.validNames === 0 && p.v7.validNames === 0 && p.legacy.validNames > 0) {
+          return {
+            blocked: true,
+            nonOverridable: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": already appears to be a vanilla legacy (2300-slot) save (legacy@6095 has " +
+              p.legacy.validNames + " valid presets, v9@7757 has 0). Refusing v9 -> legacy.",
+          };
+        }
+        if (from === "v7" && p.v7.validNames === 0 && p.v9.validNames === 0 && p.legacy.validNames > 0) {
+          return {
+            blocked: true,
+            nonOverridable: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": already appears to be a vanilla legacy (2300-slot) save (legacy@6095 has " +
+              p.legacy.validNames + " valid presets, v7@7738 has 0). Refusing v7 -> legacy.",
+          };
+        }
+        const extraUsed = from === "v9" ? (s.used2300_2991 + s.used2992_2999) : s.used2300_2991;
+        if (extraUsed > 0) {
+          return {
+            blocked: true,
+            nonOverridable: true,
+            suggestedFrom: null,
+            reason:
+              lbl + ": cannot downgrade " + from + " -> legacy while Pages 24..30 still hold " + extraUsed +
+              " non-empty slot(s) (2300..2991=" + s.used2300_2991 + ", 2992..2999=" + s.used2992_2999 +
+              "). Empty Pages 24..30 in-game first (or restore your original vanilla backup); downgrading with items in Pages 24..30 is unconditionally blocked to prevent data loss.",
+          };
+        }
+        if (from === "v7" && p.v7.validNames === 0 && hasClean2992_2999) {
+          return {
+            blocked: true,
+            nonOverridable: true,
+            suggestedFrom: "v9",
+            reason:
+              lbl + ": cannot downgrade v7 -> legacy because Pages 24..30 slots 2992..2999 hold " +
+              s.used2992_2999 + " valid item(s) with 0 V7 presets (looks like a 0-preset V9 save). Empty Pages 24..30 in-game first (or restore your original vanilla backup).",
+          };
+        }
+      }
       if (inspection.detectedLayout === "ambiguous") {
         return {
           blocked: true,
+          nonOverridable: false,
           suggestedFrom: null,
           reason:
             lbl + ": valid UTF-8 preset names exist at multiple offsets (legacy@6095=" +
@@ -809,15 +880,35 @@
             "). Refusing automatic migration to avoid overwriting the wrong preset table; inspect your save or use --force only after confirming which layout to keep.",
         };
       }
-      const hasClean2300_2991 =
-        s.used2300_2991 > 0 && s.ghost2300_2991 === 0 && s.oob2300_2991 === 0 && s.zeroCount2300_2991 === 0;
-      const hasClean2992_2999 =
-        s.used2992_2999 > 0 && s.ghost2992_2999 === 0 && s.oob2992_2999 === 0 && s.zeroCount2992_2999 === 0;
+      if (to === "legacy") {
+        if (from === "v9" && p.v9.validNames === 0 && p.v7.validNames > 0) {
+          return {
+            blocked: true,
+            nonOverridable: false,
+            suggestedFrom: "v7",
+            reason:
+              lbl + ": appears to be a V7/V8 (2992-slot) save (v7@7738 has " +
+              p.v7.validNames + " valid presets, v9@7757 has 0). Use CLI (--from=v7 --to=legacy), or upgrade V7/V8 -> V9 first and then downgrade to Vanilla.",
+          };
+        }
+        if (from === "v7" && p.v7.validNames === 0 && p.v9.validNames > 0) {
+          return {
+            blocked: true,
+            nonOverridable: false,
+            suggestedFrom: "v9",
+            reason:
+              lbl + ": appears to be a V9 (3000-slot) save (v9@7757 has " +
+              p.v9.validNames + " valid presets, v7@7738 has 0). Use V9 -> Vanilla downgrade instead.",
+          };
+        }
+        return { blocked: false, nonOverridable: false, suggestedFrom: null, reason: null };
+      }
 
       if (from === "legacy") {
         if (p.legacy.validNames === 0 && p.v9.validNames > 0) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: null,
             reason:
               lbl + ": already appears to be a V9 (3000-slot) save (legacy@6095 has 0 valid presets, v9@7757 has " +
@@ -827,6 +918,7 @@
         if (p.legacy.validNames === 0 && p.v7.validNames > 0) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: "v7",
             reason:
               lbl + ": appears to be a V7/V8 (2992-slot) save (legacy@6095 has 0 valid presets, v7@7738 has " +
@@ -836,6 +928,7 @@
         if (p.legacy.validNames === 0 && hasClean2992_2999) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: null,
             reason:
               lbl + ": legacy@6095 has 0 valid presets, but Page 30 tail (slots 2992..2999) holds " +
@@ -845,6 +938,7 @@
         if (p.legacy.validNames === 0 && hasClean2300_2991) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: "v7",
             reason:
               lbl + ": legacy@6095 has 0 valid presets, but Pages 24..30 (slots 2300..2991) hold " +
@@ -859,6 +953,7 @@
         ) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: null,
             reason:
               lbl + ": legacy@6095 has 0 valid presets and slots 2300..2999 are empty, but non-zero preset bytes exist at V7/V9 offsets (v7@7738=" +
@@ -869,6 +964,7 @@
         if (p.v7.validNames === 0 && p.v9.validNames > 0) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: null,
             reason:
               lbl + ": already appears to be a V9 (3000-slot) save (v7@7738 has 0 valid presets, v9@7757 has " +
@@ -878,6 +974,7 @@
         if (p.v7.validNames === 0 && p.legacy.validNames > 0) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: "legacy",
             reason:
               lbl + ": appears to be a vanilla legacy (2300-slot) save (legacy@6095 has " +
@@ -887,6 +984,7 @@
         if (p.v7.validNames === 0 && hasClean2992_2999) {
           return {
             blocked: true,
+            nonOverridable: false,
             suggestedFrom: null,
             reason:
               lbl + ": v7@7738 has 0 valid presets, but slots 2992..2999 hold " +
@@ -894,7 +992,7 @@
           };
         }
       }
-      return { blocked: false, suggestedFrom: null, reason: null };
+      return { blocked: false, nonOverridable: false, suggestedFrom: null, reason: null };
     }
 
     function migrateHunterBlock(view, options) {
@@ -902,6 +1000,8 @@
       const from = opts.from || "legacy";
       const to = opts.to || "v9";
       const force = Boolean(opts.force);
+      const acceptPresetLoss = Boolean(opts.acceptPresetLoss);
+      const requirePresetLossConfirm = opts.requirePresetLossConfirm !== false;
       const slotLabel = opts.slotLabel || "hunter";
       const tr = validateTransition(from, to);
       const fromInfo = tr.fromInfo;
@@ -910,14 +1010,104 @@
       const base = view.base;
 
       const beforeInspection = inspectHunterBlock(view);
-      if (!force) {
-        const guard = checkMigrationGuard(beforeInspection, from, to, slotLabel);
-        if (guard.blocked) throw new Error(guard.reason);
+      const guard = checkMigrationGuard(beforeInspection, from, to, slotLabel);
+      if (guard.blocked && (guard.nonOverridable || !force)) {
+        throw new Error(guard.reason);
+      }
+
+      const blockBefore = new Uint8Array(u8.subarray(base, base + BLOCK_SIZE));
+
+      if (tr.isDowngrade) {
+        const LEGACY = ITEM_BOX_LAYOUTS.legacy;
+        let nonEmptyExtra = 0;
+        for (let i = LEGACY.slotCount; i < fromInfo.slotCount; i += 1) {
+          const s = readItemBoxSlot(view, from, i);
+          if (s.id !== 0 || s.count !== 0) nonEmptyExtra += 1;
+        }
+        if (nonEmptyExtra > 0) {
+          throw new Error(
+            slotLabel + ": refusing " + from + " -> legacy downgrade because " + nonEmptyExtra +
+            " slot(s) in Pages 24..30 are non-empty; empty them in-game first",
+          );
+        }
+        if ((u8[base + 6094] & 0xf0) !== 0) {
+          throw new Error(slotLabel + ": refusing downgrade because high 4 bits at charOff+6094 are non-zero");
+        }
+        const origSlots = new Array(LEGACY.slotCount);
+        for (let i = 0; i < LEGACY.slotCount; i += 1) {
+          origSlots[i] = readItemBoxSlot(view, from, i);
+        }
+        const presetBytes = fromInfo.presetCount * ITEM_PRESET_RECORD_SIZE;
+        const presets14 = new Uint8Array(
+          u8.subarray(base + fromInfo.presetStart, base + fromInfo.presetStart + presetBytes),
+        );
+        const emptyPresetsStart = LEGACY.presetStart + presetBytes;
+        u8.set(presets14, base + LEGACY.presetStart);
+        u8.fill(0, base + emptyPresetsStart, base + POUCH_BASE);
+
+        for (let i = 0; i < LEGACY.slotCount; i += 1) {
+          const after = readItemBoxSlot(view, "legacy", i);
+          if (after.id !== origSlots[i].id || after.count !== origSlots[i].count) {
+            throw new Error("Downgrade verification failed: slot " + i + " changed");
+          }
+        }
+        for (let k = 0; k < presetBytes; k += 1) {
+          if (u8[base + LEGACY.presetStart + k] !== presets14[k]) {
+            throw new Error("Downgrade verification failed: preset byte " + k + " mismatch");
+          }
+        }
+        for (let off = emptyPresetsStart; off < POUCH_BASE; off += 1) {
+          if (u8[base + off] !== 0) {
+            throw new Error("Downgrade verification failed: empty preset byte charOff+" + off + " not zero");
+          }
+        }
+        for (let off = 0; off < 6095; off += 1) {
+          if (u8[base + off] !== blockBefore[off]) {
+            throw new Error("Downgrade verification failed: protected byte charOff+" + off + " changed");
+          }
+        }
+        for (let off = POUCH_BASE; off < BLOCK_SIZE; off += 1) {
+          if (u8[base + off] !== blockBefore[off]) {
+            throw new Error("Downgrade verification failed: post-pouch byte charOff+" + off + " changed");
+          }
+        }
+        return {
+          from,
+          to,
+          direction: "downgrade",
+          name: beforeInspection.name,
+          hr: beforeInspection.hr,
+          playtime: beforeInspection.playtime,
+          preservedSlots: LEGACY.slotCount,
+          clearedSlots: 0,
+          phantomBefore: 0,
+          oobBefore: 0,
+          id0Before: 0,
+          presetsRelocated: fromInfo.presetCount,
+          presetsDropped15_24: { validNames: 0, nonZeroRecords: 0, sampleNames: [] },
+          tailZeroedBytes: POUCH_BASE - emptyPresetsStart,
+          warnings: beforeInspection.warnings,
+        };
+      }
+
+      const presetsDropped15_24 = from === "legacy"
+        ? beforeInspection.presets.legacyDropped15_24
+        : { validNames: 0, nonZeroRecords: 0, sampleNames: [] };
+      const hasDroppedPresets = presetsDropped15_24.validNames > 0 || presetsDropped15_24.nonZeroRecords > 0;
+      if (requirePresetLossConfirm && !acceptPresetLoss && hasDroppedPresets) {
+        const sampleStr = presetsDropped15_24.sampleNames.length > 0
+          ? " (" + presetsDropped15_24.sampleNames.map(function (x) { return "#" + (x.index + 15) + ' "' + x.name + '"'; }).join(", ") + ")"
+          : "";
+        throw new Error(
+          slotLabel + ": vanilla Item Set Presets 15..24 contain data (" +
+          presetsDropped15_24.validNames + " named / " + presetsDropped15_24.nonZeroRecords +
+          " non-zero records" + sampleStr + ") which will be PERMANENTLY DROPPED by " +
+          from + " -> " + to + ". Tick the confirmation box (or pass --accept-preset-loss) to proceed.",
+        );
       }
 
       const presetBytes = toInfo.presetCount * ITEM_PRESET_RECORD_SIZE;
       const tailStart = toInfo.presetStart + presetBytes;
-      const blockBefore = new Uint8Array(u8.subarray(base, base + BLOCK_SIZE));
 
       const origSlots = new Array(fromInfo.slotCount);
       for (let i = 0; i < fromInfo.slotCount; i += 1) {
@@ -989,6 +1179,7 @@
       return {
         from,
         to,
+        direction: "upgrade",
         name: beforeInspection.name,
         hr: beforeInspection.hr,
         playtime: beforeInspection.playtime,
@@ -998,6 +1189,7 @@
         oobBefore,
         id0Before,
         presetsRelocated: toInfo.presetCount,
+        presetsDropped15_24,
         tailZeroedBytes: POUCH_BASE - tailStart,
         warnings: beforeInspection.warnings,
       };
@@ -1016,9 +1208,11 @@
       const from = opts.from || "legacy";
       const to = opts.to || "v9";
       const force = Boolean(opts.force);
+      const acceptPresetLoss = Boolean(opts.acceptPresetLoss);
+      const requirePresetLossConfirm = opts.requirePresetLossConfirm !== false;
       if (!slotFrom) {
         validateTransition(from, to);
-      } else if (to !== "v7" && to !== "v9") {
+      } else if (to !== "v7" && to !== "v9" && to !== "legacy") {
         throw new RangeError('unsupported to layout "' + String(to) + '"');
       }
 
@@ -1068,7 +1262,14 @@
         validateTransition(slotMode, to);
         const view = hunterView(container, idx);
         const slotLabel = container.kind === "hnt" ? "Single (.hnt)" : "Slot " + (idx + 1);
-        const r = migrateHunterBlock(view, { from: slotMode, to, force, slotLabel });
+        const r = migrateHunterBlock(view, {
+          from: slotMode,
+          to,
+          force,
+          acceptPresetLoss,
+          requirePresetLossConfirm,
+          slotLabel,
+        });
         reports.push(Object.assign({ slot: idx, skipped: false }, r));
         migratedCount += 1;
       }
@@ -1120,6 +1321,10 @@
       modeCardLegacy: $("mode-card-legacy"),
       modeCardV7: $("mode-card-v7"),
       modeCardPerSlot: $("mode-card-perslot"),
+      modeCardDowngrade: $("mode-card-downgrade"),
+      presetDropWrap: $("preset-drop-wrap"),
+      confirmPresetDrop: $("confirm-preset-drop"),
+      presetDropLabel: $("preset-drop-label"),
       btnMigrate: $("btn-migrate"),
       btnRedownload: $("btn-redownload"),
       overrideWrap: $("override-wrap"),
@@ -1157,7 +1362,9 @@
     }
 
     function getModePair() {
-      return state.mode === "v7-v9" ? { from: "v7", to: "v9" } : { from: "legacy", to: "v9" };
+      if (state.mode === "v7-v9") return { from: "v7", to: "v9" };
+      if (state.mode === "v9-legacy") return { from: "v9", to: "legacy" };
+      return { from: "legacy", to: "v9" };
     }
 
     function downloadFilename() {
@@ -1194,6 +1401,8 @@
         state.mode = "per-slot";
       } else if (newMode === "v7-v9") {
         state.mode = "v7-v9";
+      } else if (newMode === "v9-legacy") {
+        state.mode = "v9-legacy";
       } else {
         state.mode = "legacy-v9";
       }
@@ -1202,7 +1411,9 @@
       dom.modeCardLegacy.classList.toggle("active", state.mode === "legacy-v9");
       dom.modeCardV7.classList.toggle("active", state.mode === "v7-v9");
       dom.modeCardPerSlot.classList.toggle("active", state.mode === "per-slot");
+      dom.modeCardDowngrade.classList.toggle("active", state.mode === "v9-legacy");
       dom.forceCheck.checked = false;
+      dom.confirmPresetDrop.checked = false;
       state.lastMigratedBytes = null;
       dom.btnRedownload.classList.add("hidden");
       dom.resultBox.classList.add("hidden");
@@ -1258,6 +1469,7 @@
         dom.modeCardLegacy.classList.add("active");
         dom.modeCardV7.classList.remove("active");
         dom.modeCardPerSlot.classList.remove("active");
+        dom.modeCardDowngrade.classList.remove("active");
       }
       const pair = getModePair();
 
@@ -1298,6 +1510,7 @@
       const isMixedSystem = isSystem && activeSlots.length > 1 && activeLayoutKinds.size > 1;
 
       const guardBlocks = [];
+      const droppedPresetSlots = [];
       let selectedToMigrate = 0;
       const perSlotSummary = [];
 
@@ -1310,8 +1523,13 @@
             : " (clean)");
         const p24_30 = "2300..2991: " + s.slots.used2300_2991 + " | 2992..2999: " + s.slots.used2992_2999;
 
+        const d15 = s.presets.legacyDropped15_24;
+        const showDropTag = s.detectedLayout !== "v7" && s.detectedLayout !== "v9" && d15 && (d15.validNames > 0 || d15.nonZeroRecords > 0);
+        const dropTag = showDropTag
+          ? " (15-24: " + d15.validNames + " named / " + d15.nonZeroRecords + " non-zero)"
+          : "";
         const presetCell = el("td");
-        presetCell.appendChild(el("div", { class: "mono", text: "Legacy@6095: " + s.presets.legacy.validNames + "/24" }));
+        presetCell.appendChild(el("div", { class: "mono", text: "Legacy@6095: " + s.presets.legacy.validNames + "/24" + dropTag }));
         presetCell.appendChild(el("div", { class: "mono", text: "V7@7738: " + s.presets.v7.validNames + "/14" }));
         presetCell.appendChild(el("div", { class: "mono", text: "V9@7757: " + s.presets.v9.validNames + "/14" }));
 
@@ -1329,6 +1547,7 @@
           sel.addEventListener("change", function () {
             state.slotPlan[s.slot] = sel.value;
             dom.forceCheck.checked = false;
+            dom.confirmPresetDrop.checked = false;
             state.lastMigratedBytes = null;
             dom.btnRedownload.classList.add("hidden");
             dom.resultBox.classList.add("hidden");
@@ -1340,15 +1559,21 @@
             perSlotSummary.push(slotLbl + ": " + (curPlan === "v7" ? "V7->V9" : "Vanilla->V9"));
             const g = checkMigrationGuard(s, curPlan, "v9", slotLbl);
             if (g.blocked) guardBlocks.push({ slot: s.slot, guard: g });
+            if (curPlan === "legacy" && d15 && (d15.validNames > 0 || d15.nonZeroRecords > 0)) {
+              droppedPresetSlots.push({ slotLbl, d15 });
+            }
           }
         } else {
           selectedToMigrate += 1;
-          actionCell.appendChild(el("span", {
-            class: "small",
-            text: state.mode === "v7-v9" ? "V7/V8 -> V9" : "Vanilla -> V9",
-          }));
+          const actionText = state.mode === "v7-v9"
+            ? "V7/V8 -> V9"
+            : (state.mode === "v9-legacy" ? "V9 -> Vanilla 2300" : "Vanilla -> V9");
+          actionCell.appendChild(el("span", { class: "small", text: actionText }));
           const g = checkMigrationGuard(s, pair.from, pair.to, slotLbl);
           if (g.blocked) guardBlocks.push({ slot: s.slot, guard: g });
+          if (pair.from === "legacy" && pair.to !== "legacy" && d15 && (d15.validNames > 0 || d15.nonZeroRecords > 0)) {
+            droppedPresetSlots.push({ slotLbl, d15 });
+          }
         }
 
         const row = el("tr", {}, [
@@ -1377,7 +1602,28 @@
         );
       }
 
-      const forbidSingleModeForce = isMixedSystem && state.mode !== "per-slot";
+      const hasNonOverridableBlock = guardBlocks.some(function (b) { return Boolean(b.guard.nonOverridable); });
+      const forbidSingleModeForce = (isMixedSystem && state.mode !== "per-slot") || hasNonOverridableBlock;
+
+      const showOverride = guardBlocks.length > 0 && !forbidSingleModeForce;
+      if (!showOverride) dom.forceCheck.checked = false;
+      const needsPresetDropConfirm = droppedPresetSlots.length > 0 && !forbidSingleModeForce && (guardBlocks.length === 0 || dom.forceCheck.checked);
+
+      if (needsPresetDropConfirm) {
+        const dropLines = droppedPresetSlots.map(function (item) {
+          const names = item.d15.sampleNames.length > 0
+            ? " (" + item.d15.sampleNames.map(function (x) { return "#" + (x.index + 15) + ' "' + x.name + '"'; }).join(", ") + ")"
+            : "";
+          return item.slotLbl + ": " + item.d15.validNames + " named / " + item.d15.nonZeroRecords +
+            " non-zero record(s) in Vanilla Item Set Presets 15-24" + names + " will be PERMANENTLY DROPPED (V9 keeps Presets 1-14 only).";
+        });
+        dropLines.push("检测到原版第 15-24 组道具个人组合存有数据，迁入 V9 后将被永久丢弃（仅保留第 1-14 组）。请勾选下方确认框后再导出，并务必保留原版备份。");
+        addBanner(
+          "warn",
+          "Notice: Vanilla Item Set Presets 15-24 Will Be Dropped / 提示：原版第 15-24 组道具预设将被丢弃",
+          dropLines,
+        );
+      }
 
       if (guardBlocks.length > 0 || forbidSingleModeForce) {
         const actions = [];
@@ -1421,7 +1667,7 @@
           reasons.push(
             "Mixed-layout multi-slot system detected! Different hunter slots use different layouts, so a single global mode (or --force) would corrupt mismatched slots. Switch to Per-Slot Mixed Mode above to migrate each slot safely. / 检测到多槽位混合布局！统一模式会损坏不匹配的槽位，请点击上方按钮切换到「逐槽混合模式」。",
           );
-        } else if (hasV9Active && !isMixedSystem) {
+        } else if (hasV9Active && !isMixedSystem && state.mode !== "v9-legacy") {
           reasons.push("This save already uses the V9 3000-slot layout. You do NOT need to migrate it again! / 该存档已是 V9 3000 格布局，无需重复迁移。");
         }
         addBanner(
@@ -1447,24 +1693,28 @@
       } else {
         const modeDesc = state.mode === "per-slot"
           ? "Per-Slot Mixed Mode (" + perSlotSummary.join(", ") + ")"
-          : (state.mode === "v7-v9" ? "V7/V8 2992 -> V9 3000" : "Vanilla 2300 -> V9 3000");
+          : (state.mode === "v7-v9"
+              ? "V7/V8 2992 -> V9 3000"
+              : (state.mode === "v9-legacy" ? "Downgrade V9 3000 -> Vanilla 2300" : "Vanilla 2300 -> V9 3000"));
         addBanner(
           "ok",
           "Ready to migrate (" + modeDesc + ") / 检查通过，可以开始迁移",
           [
-            "Ready to migrate " + selectedToMigrate + " slot(s) and leave any skipped/inactive slots untouched. Click the button below to migrate, run full readback verification, and download \"" + downloadFilename() + "\".",
+            "Ready to process " + selectedToMigrate + " slot(s) and leave any skipped/inactive slots untouched. Click the button below to migrate, run full readback verification, and download \"" + downloadFilename() + "\".",
           ],
         );
       }
 
-      const showOverride = guardBlocks.length > 0 && !forbidSingleModeForce;
-      if (!showOverride) dom.forceCheck.checked = false;
+      if (!needsPresetDropConfirm) dom.confirmPresetDrop.checked = false;
+      dom.presetDropWrap.classList.toggle("hidden", !needsPresetDropConfirm);
+
       dom.overrideWrap.classList.toggle("hidden", !showOverride);
       dom.btnMigrate.disabled =
         activeSlots.length === 0 ||
         selectedToMigrate === 0 ||
         forbidSingleModeForce ||
-        (guardBlocks.length > 0 && !dom.forceCheck.checked);
+        (guardBlocks.length > 0 && !dom.forceCheck.checked) ||
+        (needsPresetDropConfirm && !dom.confirmPresetDrop.checked);
     }
 
     function triggerDownload(bytes, filename) {
@@ -1486,6 +1736,7 @@
       state.rawBytes = null;
       state.inspection = null;
       dom.forceCheck.checked = false;
+      dom.confirmPresetDrop.checked = false;
 
       if (!file) {
         hideLoadedPanels();
@@ -1520,7 +1771,7 @@
         state.fileName = file.name || (insp.kind === "system" ? "system" : "hunter.hnt");
         state.inspection = insp;
         state.slotPlan = buildAutoSlotPlan(insp);
-        renderDiagnostics();
+        setMode("legacy-v9");
       } catch (err) {
         hideLoadedPanels();
         dom.loadError.textContent =
@@ -1534,9 +1785,10 @@
       dom.resultBox.classList.add("hidden");
       const pair = getModePair();
       const force = dom.forceCheck.checked;
+      const acceptPresetLoss = dom.confirmPresetDrop.checked;
       const migrateOpts = state.mode === "per-slot"
-        ? { slotFrom: Object.assign({}, state.slotPlan), to: "v9", force }
-        : { from: pair.from, to: pair.to, force };
+        ? { slotFrom: Object.assign({}, state.slotPlan), to: "v9", force, acceptPresetLoss, requirePresetLossConfirm: true }
+        : { from: pair.from, to: pair.to, force, acceptPresetLoss, requirePresetLossConfirm: true };
       try {
         const res = migrateSaveBuffer(state.rawBytes, "all", migrateOpts);
         const outName = downloadFilename();
@@ -1558,7 +1810,20 @@
           const slotLbl = res.kind === "hnt" ? "Single (.hnt)" : "Slot " + (r.slot + 1);
           if (r.skipped) {
             ul.appendChild(el("li", { text: slotLbl + ": skipped (" + r.reason + "; verified byte-exact untouched)" }));
+          } else if (r.direction === "downgrade") {
+            ul.appendChild(
+              el("li", {
+                text:
+                  slotLbl + " [" + r.from + " -> " + r.to + ' DOWNGRADE] ("' + (r.name || "") + '", HR ' + r.hr + "): preserved " +
+                  r.preservedSlots + " slots bit-exact, verified Pages 24-30 empty, relocated " + r.presetsRelocated +
+                  " item presets -> charOff+6095, zeroed " + r.tailZeroedBytes + " B empty presets 15-24, Pouch & Equipment untouched.",
+              }),
+            );
           } else {
+            const d15 = r.presetsDropped15_24;
+            const dropText = d15 && (d15.validNames > 0 || d15.nonZeroRecords > 0)
+              ? " (dropped " + d15.validNames + " named / " + d15.nonZeroRecords + " non-zero vanilla presets 15-24)"
+              : "";
             ul.appendChild(
               el("li", {
                 text:
@@ -1566,19 +1831,23 @@
                   r.preservedSlots + " slots bit-exact, cleared " + r.phantomBefore +
                   " non-zero entries across " + r.clearedSlots + " new slots (oob=" + r.oobBefore +
                   ", ghost=" + r.id0Before + "), relocated " + r.presetsRelocated +
-                  " item presets -> charOff+7757, zeroed " + r.tailZeroedBytes + " B tail, Pouch & Equipment untouched.",
+                  " item presets -> charOff+7757" + dropText + ", zeroed " + r.tailZeroedBytes + " B tail, Pouch & Equipment untouched.",
               }),
             );
           }
         }
         dom.resultBox.appendChild(ul);
-        const nextStepText = res.kind === "system"
-          ? 'Next step: keep your backup safe, place "' + outName +
-            '" into Eden Save Data folder, and enable ONLY the new V9 1.4.0.pchtxt (disable old V7/V8). / 下一步：保留原备份，将下载的 "' +
-            outName + '" 放入 Eden Save Data 目录，且只启用新版 V9 1.4.0.pchtxt（禁用旧版 V7/V8）。'
-          : 'Next step: keep your backup safe. "' + outName +
-            '" is a single-hunter .hnt block (Eden Save Data loads "system", not bare .hnt files; import it back into your container/manager workflow as needed) and enable ONLY the new V9 1.4.0.pchtxt. / 下一步：保留原备份。"' +
-            outName + '" 为单角色 .hnt 裸块（Eden 存档目录直接读取的是 system 而非 .hnt，请按需导入容器），并确保只启用新版 V9 1.4.0.pchtxt。';
+        const nextStepText = res.to === "legacy"
+          ? 'Next step: disable all ItemBox expansion patches, place "' + outName +
+            '" into Eden Save Data folder, and launch unmodded vanilla MHGU. / 下一步：停用所有道具箱扩容补丁，将下载的 "' +
+            outName + '" 放入 Eden Save Data 目录即可用原版 MHGU 加载。'
+          : (res.kind === "system"
+              ? 'Next step: keep your original vanilla backup safe! Place "' + outName +
+                '" into Eden Save Data folder (rename back to exact "system" if your browser added "(1)", and move away any old "system_backup"), and enable ONLY one V9 patch (1.4.0.pchtxt or 1.4.0-core-170w.pchtxt; disable old V7/V8). WARNING: Never load this V9 save without V9 enabled (vanilla would corrupt Pages 24-30 on save); revert only via your original backup or Downgrade mode after emptying Pages 24-30. / 下一步：妥善保留原版备份，将 "' +
+                outName + '" 放入 Eden Save Data 目录且仅启用一份 V9 补丁（禁用旧 V7/V8）。切勿关闭 V9 补丁加载本存档，回退只能靠原版备份（或先清空第 24-30 页后用本页回退模式）。'
+              : 'Next step: keep your original backup safe. "' + outName +
+                '" is a single-hunter .hnt block (Eden Save Data loads "system", not bare .hnt files; import it back into your container/manager workflow as needed) and enable ONLY one V9 patch. Never load a V9 save without V9 enabled; revert only via your original backup. / 下一步：保留原备份。"' +
+                outName + '" 为单角色 .hnt 裸块（Eden 读取 system），并确保只启用一份 V9 补丁；切勿关闭 V9 补丁加载，回退只能靠原备份。');
         dom.resultBox.appendChild(el("p", { text: nextStepText }));
         dom.resultBox.classList.remove("hidden");
       } catch (err) {
@@ -1620,6 +1889,10 @@
       radio.addEventListener("change", function () { setMode(radio.value); });
     }
     dom.forceCheck.addEventListener("change", function () {
+      if (!state.inspection) return;
+      renderDiagnostics();
+    });
+    dom.confirmPresetDrop.addEventListener("change", function () {
       if (!state.inspection) return;
       renderDiagnostics();
     });

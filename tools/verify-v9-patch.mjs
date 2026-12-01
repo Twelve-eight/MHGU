@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: MIT
 // Offline ARM32 execution simulator & static verifier for MHGU v1.4.0 Item Box V9 (3000 slots).
 //
-// Executes the REAL patched ARM32 instructions from main.140.flat.bin + patch/1.4.0.pchtxt:
-//   - ips_layer.cpp-compatible .pchtxt parse check (no blank lines in @enabled, valid @nsobid)
-//   - All 210 patched words decoded & cross-checked against unpatched binary
-//   - Whole-.text residual check (0 unpatched 0x23F0 in 0x667D00..0x66AA00, 0 unpatched cItemBox #1000)
+// Executes the REAL patched ARM32 instructions from main.140.flat.bin + patch/1.4.0.pchtxt (or 1.4.0-core-170w.pchtxt):
+//   - Strict Yuzu/Suyu/Eden ips_layer.cpp .pchtxt parse check (no blank lines, no "#" lines, no trailing-space/inline comments in @enabled, valid @nsobid)
+//   - All 210 (full) or 170 (core) patched words decoded & cross-checked against unpatched binary
+//   - Targeted two-range residual scan (0 unpatched 0x23F0 in 0x667D00..0x66AA00 QuestReward, 0 unpatched cItemBox #1000 in 0x198BB0..0x19B700)
 //   - ARM32 execution of:
 //       * 0x198F04 getCapacity() == 3000
 //       * 0x198F44 rev-scan2, 0x198F90 fwd-scan, 0x198FE8 rev-scan (slots 0, 1, 2998, 2999, absent)
-//       * 0x19A4EC Save_Serialize & 0x19A55C Save_Deserialize (via real 0x3DF1B8..0x3DF378 ARM32!)
+//       * 0x19A4EC Save_Deserialize & 0x19A55C Save_Serialize (via real 0x3DF1B8..0x3DF378 ARM32!)
 //       * 0x199AE4 Sort_A_to_B, 0x199D6C Commit_B_to_A, 0x199E98 Rebuild_D (cases 0, 1, 2)
 //         with strict memory watchpoints proving ZERO stack OOB, ZERO B/C/D/heap/preset overflow,
 //         Page 30 A[2992..2999] completely disjoint from B[0..7], and hostile input (id=0, id>=2991,
@@ -17,7 +17,7 @@
 //   - UI_RenderBoxPage (0x5B8014) Page 30 (page=29) exact address non-overlap proof.
 //
 // Usage:
-//   node tools/verify-v9-patch.mjs [--pchtxt patch/1.4.0.pchtxt] [--flat <main.140.flat.bin>] [--sample <vanilla-system>]
+//   node tools/verify-v9-patch.mjs [--pchtxt patch/1.4.0.pchtxt] [--core-170] [--flat <main.140.flat.bin>] [--sample <vanilla-system>] [--no-sample]
 
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +28,22 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const args = process.argv.slice(2);
 const pchIdx = args.indexOf("--pchtxt");
-const PCH_PATH = pchIdx >= 0 ? path.resolve(args[pchIdx + 1]) : path.join(ROOT, "patch/1.4.0.pchtxt");
+const EXPECT_CORE_170 = args.includes("--core-170");
+const NO_SAMPLE = args.includes("--no-sample");
+const PCH_PATH =
+  pchIdx >= 0
+    ? path.resolve(args[pchIdx + 1])
+    : path.join(ROOT, EXPECT_CORE_170 ? "patch/1.4.0-core-170w.pchtxt" : "patch/1.4.0.pchtxt");
+let passedCount = 0;
+let skippedCount = 0;
+const markPass = (msg) => {
+  passedCount++;
+  console.log(msg);
+};
+const markSkip = (msg) => {
+  skippedCount++;
+  console.log(msg);
+};
 const flatIdx = args.indexOf("--flat");
 const sampleIdx = args.indexOf("--sample");
 const FLAT_CANDIDATES = [
@@ -56,6 +71,9 @@ function parsePchtxtStrict(filePath) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (line.trimStart().startsWith("#")) {
+      throw new Error(`pchtxt line ${i + 1}: '#' comment forbidden (breaks pre-PR#4124 Eden parsers); use '//' comments before @enabled`);
+    }
     if (line.startsWith("@stop")) break;
     if (line.startsWith("@nsobid-")) {
       nsobid = line.slice(8).trim();
@@ -64,6 +82,9 @@ function parsePchtxtStrict(filePath) {
       while (i + 1 < lines.length) {
         const pl = lines[++i];
         if (pl.startsWith("//")) continue;
+        if (pl.trimStart().startsWith("#")) {
+          throw new Error(`pchtxt line ${i + 1}: '#' comment inside @enabled forbidden (breaks pre-PR#4124 Eden parsers)`);
+        }
         if (pl.startsWith("@enabled") || pl.startsWith("@disabled")) { i--; break; }
         if (pl.startsWith("@stop")) {
           // In ips_layer.cpp:270-272, @stop inside @enabled is skipped as an unknown @-directive rather than stopping!
@@ -85,10 +106,14 @@ function parsePchtxtStrict(filePath) {
         if (pl.length < 11) {
           throw new Error(`pchtxt line ${i + 1} has length ${pl.length} < 11 inside @enabled (ips_layer.cpp would silently truncate remaining patches!): ${JSON.stringify(pl)}`);
         }
+        // Enforce zero trailing spaces / zero inline comments inside @enabled (prevents Eden PR#3911..#4336 find_last_of empty-hex bug!)
+        if (!/^[0-9a-fA-F]{8} [0-9a-fA-F]{8}$/.test(pl)) {
+          throw new Error(
+            `pchtxt line ${i + 1} must be exact "OOOOOOOO HHHHHHHH" with zero trailing whitespace or inline comments (Eden PR#3911..#4336 compat): ${JSON.stringify(pl)}`,
+          );
+        }
         const off = (parseInt(pl.slice(0, 8), 16) + offsetShift) >>> 0;
-        const endTok = pl.slice(9).search(/[ /\r\n]/);
-        const hex = endTok < 0 ? pl.slice(9) : pl.slice(9, 9 + endTok);
-        assert.equal(hex.length % 2, 0, `line ${i + 1}: odd hex length ${hex}`);
+        const hex = pl.slice(9, 17);
         const bytes = Buffer.from(hex, "hex");
         assert.ok(!records.has(off), `duplicate offset 0x${off.toString(16)}`);
         records.set(off, bytes);
@@ -103,13 +128,14 @@ function parsePchtxtStrict(filePath) {
 const origBuf = fs.readFileSync(FLAT_PATH);
 const patchedBuf = Buffer.from(origBuf);
 const records = parsePchtxtStrict(PCH_PATH);
-assert.equal(records.size, 210, `expected 210 patch records, got ${records.size}`);
+const expectedWordCount = EXPECT_CORE_170 ? 170 : 210;
+assert.equal(records.size, expectedWordCount, `expected ${expectedWordCount} patch records, got ${records.size}`);
 for (const [off, bytes] of records) {
   assert.equal(bytes.length, 4, `record at 0x${off.toString(16)} length ${bytes.length} != 4`);
   assert.ok(off >= 0x100 && off + 4 <= 0x100 + TEXT_END, `record 0x${off.toString(16)} outside .text`);
   bytes.copy(patchedBuf, off);
 }
-console.log(`PASS [1/11] ips_layer.cpp strict parse: ${records.size} 4-byte ARM32 records applied cleanly`);
+markPass(`PASS [1/11] ips_layer.cpp strict parse (Eden/Yuzu/Suyu clean format): ${records.size} 4-byte ARM32 records applied cleanly`);
 
 // Residual scan on patched binary
 let unpatched667 = 0;
@@ -127,7 +153,7 @@ for (let v = 0x198bb0; v < 0x19b700; v += 4) {
   if (patchedBuf.readUInt32LE(v + 0x100) === 0xe2800ffa) unpatchedItemBox1000++;
 }
 assert.equal(unpatchedItemBox1000, 0, `found ${unpatchedItemBox1000} unpatched add r0, r0, #1000 in cItemBox`);
-console.log(`PASS [2/11] Residual scan: 0 unpatched #0x23f0 in QuestReward (0x667D00..0x66AA00), 0 unpatched inline #1000 in cItemBox`);
+markPass(`PASS [2/11] Two-range residual scan: 0 unpatched #0x23f0 in QuestReward (0x667D00..0x66AA00), 0 unpatched inline #1000 in cItemBox (0x198BB0..0x19B700)`);
 
 // =============================================================================
 // 2. Minimal exact ARMv7-A (ARM32) CPU simulator with memory watchpoints
@@ -627,7 +653,7 @@ function makeSim(watchObjWrite = null) {
   setSlot(100, 21, 90);
   assert.equal(sim.call(0x198fe8, OBJ_BASE, 21), 2999);
   assert.equal(sim.call(0x198fe8, OBJ_BASE, 999), 0xffff);
-  console.log("PASS [3/11] ARM32 exec: getCapacity=3000, fwd-scan/rev-scan/rev-scan2 exact on slots 0, 1, 2998, 2999 & absent");
+  markPass("PASS [3/11] ARM32 exec: getCapacity=3000, fwd-scan/rev-scan/rev-scan2 exact on slots 0, 1, 2998, 2999 & absent");
 }
 
 // =============================================================================
@@ -701,7 +727,7 @@ function makeSim(watchObjWrite = null) {
     assert.equal(objMem.readUInt16LE(0x1a + idx * 4 + 2), cnt, `roundtrip slot ${idx} count`);
   }
   assert.ok(objMem.subarray(0x8108, 0x8108 + 2380).equals(presetExpect), "deserialized presets mismatch");
-  console.log("PASS [4/11] ARM32 exec: Save_Serialize (0x19A55C) & Save_Deserialize (0x19A4EC) bit-exact on 3000 slots + 14 presets -> exact charOff+10175");
+  markPass("PASS [4/11] ARM32 exec: Save_Serialize (0x19A55C) & Save_Deserialize (0x19A4EC) bit-exact on 3000 slots + 14 presets -> exact charOff+10175");
 }
 
 // =============================================================================
@@ -829,7 +855,7 @@ function makeSim(watchObjWrite = null) {
   assert.equal(objMem.readUInt32LE(0x8104), canaryHeap, "heap_ptr canary corrupted!");
   assert.ok(objMem.subarray(0x8108, 0x8108 + 0x0ff0).equals(canaryPresets), "presets canary corrupted!");
   assert.equal(forbiddenWrites, 0);
-  console.log("PASS [5/11] ARM32 exec: Sort_A_to_B + Commit_B_to_A + Rebuild_D (0/1/2) + Hostile 3000-slot OOB/count-127 clamp (Case B bubble-sort skipped at 0x199C90; full bubble-sort runs in Case A & Test 10): 0 OOB, 0 B-overflow, 0 heap/preset touches");
+  markPass("PASS [5/11] ARM32 exec: Sort_A_to_B + Commit_B_to_A + Rebuild_D (0/1/2) + Hostile 3000-slot OOB/count-127 clamp (Case B bubble-sort skipped at 0x199C90; full bubble-sort runs in Case A & Test 10): 0 OOB, 0 B-overflow, 0 heap/preset touches");
 }
 
 // =============================================================================
@@ -850,7 +876,7 @@ function makeSim(watchObjWrite = null) {
   assert.equal(aStart, 0x2d6a); assert.equal(aEnd, 0x2efa); // ends EXACTLY where B begins!
   assert.equal(bStart, 0x5c4a); assert.equal(bEnd, 0x5dda); // ends EXACTLY where C begins!
   assert.equal(dStart, 0x809e); assert.equal(dEnd, 0x8102); // ends 2 B before heap_ptr (0x8104)!
-  console.log(
+  markPass(
     `PASS [6/11] UI_RenderBoxPage Page 30 bounds: A[0x${aStart.toString(16)}..0x${(aEnd - 1).toString(16)}], ` +
     `B[0x${bStart.toString(16)}..0x${(bEnd - 1).toString(16)}], D[0x${dStart.toString(16)}..0x${(dEnd - 1).toString(16)}] — ZERO overlap!`,
   );
@@ -912,7 +938,7 @@ function makeSim(watchObjWrite = null) {
   assert.equal(freedPtrs[0], HEAP_ARENA);
   assert.equal(objMem.readUInt32LE(0x8104), 0);
   void heapMem;
-  console.log("PASS [7/11] ARM32 exec: ctor (0x198C70), countItem, swapSlots(2992,2999), heapAlloc/Restore/Free (0x2EE0 @0x8104) exact");
+  markPass("PASS [7/11] ARM32 exec: ctor (0x198C70), countItem, swapSlots(2992,2999), heapAlloc/Restore/Free (0x2EE0 @0x8104) exact");
 }
 
 // =============================================================================
@@ -953,7 +979,7 @@ function makeSim(watchObjWrite = null) {
   assert.equal(objMem.readUInt16LE(0x8134), 67);
   assert.equal(objMem.readUInt16LE(0x8132 + 13 * 170), 123);
   assert.equal(objMem.readUInt16LE(0x8134 + 13 * 170), 45);
-  console.log("PASS [8/11] ARM32 exec: preset guard allows 0..13 & blocks >=14; swapPresets (0x19B1F4) exact inside 0x8108..0x90F7");
+  markPass("PASS [8/11] ARM32 exec: preset guard allows 0..13 & blocks >=14; swapPresets (0x19B1F4) exact inside 0x8108..0x90F7");
 }
 
 // =============================================================================
@@ -1034,7 +1060,7 @@ function makeSim(watchObjWrite = null) {
   assert.equal(objMem.readUInt16LE(0x1a + 2999 * 4), 2990, "QuestReward restore must restore Page 30 slot 2999 id!");
   assert.equal(objMem.readUInt16LE(0x1a + 2999 * 4 + 2), 55, "QuestReward restore must restore Page 30 slot 2999 count!");
   void qrMem; void qrFreed;
-  console.log("PASS [9/11] ARM32 exec: QuestReward (0x667DC0..0x66A278) 23/23 sites 0x2EE0; slot 2999 snapshot/restore verified");
+  markPass("PASS [9/11] ARM32 exec: QuestReward (0x667DC0..0x66A278) 23/23 sites 0x2EE0; slot 2999 snapshot/restore verified");
 }
 
 // =============================================================================
@@ -1048,9 +1074,9 @@ function makeSim(watchObjWrite = null) {
     path.join(ROOT, "save-snapshots/system_CLEAN"),
     path.resolve(ROOT, "../MHGU-private/save-snapshots/20261022-clean-reference/system_CLEAN"),
   ].filter(Boolean);
-  const samplePath = realSaveCandidates.find((p) => fs.existsSync(p));
+  const samplePath = NO_SAMPLE ? null : realSaveCandidates.find((p) => fs.existsSync(p));
   if (!samplePath) {
-    console.log("SKIP [10/11] real system_CLEAN not present (private snapshot)");
+    markSkip(`SKIP [10/11] real system_CLEAN not present (${NO_SAMPLE ? "--no-sample" : "private snapshot"})`);
   } else {
     const { openSystem, hunterView } = await import("../editor/core/container.mjs");
     const { readItemBox } = await import("../editor/core/items.mjs");
@@ -1076,7 +1102,7 @@ function makeSim(watchObjWrite = null) {
     }
 
     // 10b. MIGRATED (legacy -> v9): full ARM32 Load -> Sort -> Commit -> Rebuild_D -> Save on BOTH active slots (0 & 1)!
-    const migrated = migrateSaveBuffer(rawVanilla, "all", { from: "legacy", to: "v9" });
+    const migrated = migrateSaveBuffer(rawVanilla, "all", { from: "legacy", to: "v9", acceptPresetLoss: true });
     const migCont = openSystem(migrated.out);
     for (const slotIdx of [0, 1]) {
       const vOrig = hunterView(vanillaCont, slotIdx);
@@ -1142,7 +1168,7 @@ function makeSim(watchObjWrite = null) {
       assert.ok(saveMem.subarray(7125, 7125 + 2380).equals(expectPresets), `slot[${slotIdx}] presets corrupted after full ARM32 cycle!`);
       assert.ok(saveMem.subarray(BOX_REL_POUCH, BOX_REL_POUCH + 128).equals(expectPostPouch), `slot[${slotIdx}] pouch corrupted!`);
     }
-    console.log("PASS [10/11] REAL SAVE E2E (system_CLEAN slots 0 & 1): unmigrated positive control caught phantoms; migrated -> ARM32 Load -> full Sort -> Commit -> Rebuild_D -> Save = 100% item conservation, 0 phantoms, presets & pouch bit-exact!");
+    markPass("PASS [10/11] REAL SAVE E2E (system_CLEAN slots 0 & 1): unmigrated positive control caught phantoms; migrated -> ARM32 Load -> full Sort -> Commit -> Rebuild_D -> Save = 100% item conservation, 0 phantoms, presets & pouch bit-exact!");
   }
 }
 
@@ -1343,42 +1369,51 @@ function makeSim(watchObjWrite = null) {
     }
   }
 
-  // 11f. Real execution of ALL 5 Mode 0 / Mode 1 inlined list loops (0x71968C..0x71A100)
-  const INLINE_MODE01_LOOPS = [
-    { label: "Mode 0 op @0x71968C", entry: 0x719684, exit: 0x7196d8, pageReg: 7, idxReg: 6, oneReg: 9, zeroReg: 11 },
-    { label: "Mode 0 nav @0x7199E0", entry: 0x7199d8, exit: 0x719a2c, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
-    { label: "Mode 1 reg @0x719D24", entry: 0x719d1c, exit: 0x719d70, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
-    { label: "Mode 1 ren @0x719E10", entry: 0x719e08, exit: 0x719e5c, pageReg: 7, idxReg: 6, oneReg: 9, zeroReg: 11 },
-    { label: "Mode 1 nav @0x71A100", entry: 0x71a0f8, exit: 0x71a14c, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
-  ];
-  for (const lp of INLINE_MODE01_LOOPS) {
-    sim.hooks.set(lp.exit, (s) => { s.regs[14] = 0xfffffffe; });
-    // Page 2 (page=1 -> slots 09..16): 09..14 selectable=1, 15..16 empty & selectable=0
-    uiMem.fill(0xcc, 0x59c, 0x59c + 8 * 44);
-    sim.regs[5] = (UI_BASE + 0x59c) >>> 0;
-    sim.regs[lp.pageReg] = 8;
-    sim.regs[lp.idxReg] = 0;
-    sim.regs[lp.oneReg] = 1;
-    sim.regs[lp.zeroReg] = 0;
-    sim.call(lp.entry);
-    assertPage2Rows(uiMem, lp.label);
-    // Page 1 (page=0 -> slots 01..08): all 8 rows selectable=1
-    uiMem.fill(0xcc, 0x59c, 0x59c + 8 * 44);
-    sim.regs[5] = (UI_BASE + 0x59c) >>> 0;
-    sim.regs[lp.pageReg] = 0;
-    sim.regs[lp.idxReg] = 0;
-    sim.regs[lp.oneReg] = 1;
-    sim.regs[lp.zeroReg] = 0;
-    sim.call(lp.entry);
-    for (let row = 0; row < 8; row++) {
-      const baseOff = 0x59c + row * 44;
-      const nul = uiMem.indexOf(0, baseOff);
-      const name = uiMem.subarray(baseOff, nul >= baseOff && nul < baseOff + 42 ? nul : baseOff + 42).toString("utf8");
-      assert.equal(name, `Set_${String(row + 1).padStart(2, "0")}`, `${lp.label} Page 1 row ${row} name`);
-      assert.equal(uiMem[baseOff + 42], 1, `${lp.label} Page 1 row ${row} must be selectable=1`);
+  // 11f. Real execution of ALL 5 Mode 0 / Mode 1 inlined list loops (0x71968C..0x71A100) — full 210w build only
+  if (!EXPECT_CORE_170) {
+    const INLINE_MODE01_LOOPS = [
+      { label: "Mode 0 op @0x71968C", entry: 0x719684, exit: 0x7196d8, pageReg: 7, idxReg: 6, oneReg: 9, zeroReg: 11 },
+      { label: "Mode 0 nav @0x7199E0", entry: 0x7199d8, exit: 0x719a2c, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
+      { label: "Mode 1 reg @0x719D24", entry: 0x719d1c, exit: 0x719d70, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
+      { label: "Mode 1 ren @0x719E10", entry: 0x719e08, exit: 0x719e5c, pageReg: 7, idxReg: 6, oneReg: 9, zeroReg: 11 },
+      { label: "Mode 1 nav @0x71A100", entry: 0x71a0f8, exit: 0x71a14c, pageReg: 6, idxReg: 7, oneReg: 8, zeroReg: 9 },
+    ];
+    for (const lp of INLINE_MODE01_LOOPS) {
+      sim.hooks.set(lp.exit, (s) => { s.regs[14] = 0xfffffffe; });
+      // Page 2 (page=1 -> slots 09..16): 09..14 selectable=1, 15..16 empty & selectable=0
+      uiMem.fill(0xcc, 0x59c, 0x59c + 8 * 44);
+      sim.regs[5] = (UI_BASE + 0x59c) >>> 0;
+      sim.regs[lp.pageReg] = 8;
+      sim.regs[lp.idxReg] = 0;
+      sim.regs[lp.oneReg] = 1;
+      sim.regs[lp.zeroReg] = 0;
+      sim.call(lp.entry);
+      assertPage2Rows(uiMem, lp.label);
+      // Page 1 (page=0 -> slots 01..08): all 8 rows selectable=1
+      uiMem.fill(0xcc, 0x59c, 0x59c + 8 * 44);
+      sim.regs[5] = (UI_BASE + 0x59c) >>> 0;
+      sim.regs[lp.pageReg] = 0;
+      sim.regs[lp.idxReg] = 0;
+      sim.regs[lp.oneReg] = 1;
+      sim.regs[lp.zeroReg] = 0;
+      sim.call(lp.entry);
+      for (let row = 0; row < 8; row++) {
+        const baseOff = 0x59c + row * 44;
+        const nul = uiMem.indexOf(0, baseOff);
+        const name = uiMem.subarray(baseOff, nul >= baseOff && nul < baseOff + 42 ? nul : baseOff + 42).toString("utf8");
+        assert.equal(name, `Set_${String(row + 1).padStart(2, "0")}`, `${lp.label} Page 1 row ${row} name`);
+        assert.equal(uiMem[baseOff + 42], 1, `${lp.label} Page 1 row ${row} must be selectable=1`);
+      }
+      sim.hooks.delete(lp.exit);
     }
-    sim.hooks.delete(lp.exit);
+    markPass("PASS [11/11] ARM32 exec: Item Set UI (0x714A5C/0x553A74/0x5530B8 6-dir 84x/0x72874C/0x3E9500/0x72884C modes 2,3,4 + 5x Mode 0/1 inline loops) + decoder negative tests PASS; Equip 40-set & Palico 24-set untouched!");
+  } else {
+    markPass("PASS [11/11] ARM32 exec (core-170): Item Set UI (0x714A5C/0x553A74/0x5530B8 6-dir 84x/0x72874C/0x3E9500/0x72884C modes 2,3,4) + decoder negative tests PASS (5x Mode 0/1 inline loops omitted in 170w core); Equip 40-set & Palico 24-set untouched!");
   }
-  console.log("PASS [11/11] ARM32 exec: Item Set UI (0x714A5C/0x553A74/0x5530B8 6-dir 84x/0x72874C/0x3E9500/0x72884C modes 2,3,4 + 5x Mode 0/1 inline loops) + decoder negative tests PASS; Equip 40-set & Palico 24-set untouched!");
 }
-console.log("\nALL V9 ARM32 SIMULATION & BINARY VERIFICATION CHECKS PASSED (11/11)");
+const totalChecks = passedCount + skippedCount;
+if (skippedCount > 0) {
+  console.log(`\nV9 ARM32 SIMULATION & BINARY VERIFICATION PASSED (${passedCount}/${totalChecks} passed, ${skippedCount} skipped)`);
+} else {
+  console.log(`\nALL V9 ARM32 SIMULATION & BINARY VERIFICATION CHECKS PASSED (${passedCount}/${totalChecks})`);
+}
