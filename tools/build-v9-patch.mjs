@@ -74,6 +74,22 @@ function encCmpImm8(rn, imm8) {
   return (0xe3500000 | (rn << 16) | (imm8 & 0xff)) >>> 0;
 }
 
+function encBl(fromVaddr, targetVaddr) {
+  const delta = (targetVaddr - (fromVaddr + 8)) / 4;
+  if (!Number.isInteger(delta) || delta < -0x800000 || delta > 0x7fffff) {
+    throw new RangeError(`bl out of range: 0x${fromVaddr.toString(16)} -> 0x${targetVaddr.toString(16)}`);
+  }
+  return (0xeb000000 | (delta & 0x00ffffff)) >>> 0;
+}
+
+function encStrbImm12(rt, rn, imm12) {
+  return (0xe5c00000 | (rn << 16) | (rt << 12) | (imm12 & 0xfff)) >>> 0;
+}
+
+function encAddImm8(rd, rn, imm8) {
+  return (0xe2800000 | (rn << 16) | (rd << 12) | (imm8 & 0xff)) >>> 0;
+}
+
 function toHexLE(word) {
   const b = Buffer.alloc(4);
   b.writeUInt32LE(word >>> 0, 0);
@@ -286,13 +302,82 @@ for (const [pchOff, note] of QUEST_REWARD_SNAPSHOT_SITES) {
   emitMovw(pchOff, 0x23f0, 0x2ee0, note);
 }
 
+// =============================================================================
+// 8. Item Set UI 24 -> 14 limit, Page 2 rows 15..16 disable across ALL 4 modes,
+//    preview NULL clear, and preset sanitizer loop bound (51 ARM32 words total).
+//    - v0x714a5c (pch 0x714b5c): mov r1, #24 -> mov r1, #14 (cCursorGrid::Init
+//      computes totalPages=ceil(14/8)=2 (< 1/2 >..< 2/2 >) and clamps cursor to 0..13;
+//      Equip 40-set UI at v0x714c38 and Palico 24-set UI at v0x745e74 are untouched).
+//    - v0x7287f0 (pch 0x7288f0): beq 0x728808 -> beq 0x728804 (clears [r4+184]=0 on NULL).
+//    - Unified 8-word zero-extension NULL-disable template across ALL 6 Item Set
+//      list-builder loops (sets row selectable flag [rowPtr+42]=0 / grayed out
+//      whenever 0x19aba8 returns NULL on Page 2 rows 15..16, with -4B relocated
+//      bl 0x13efe3c):
+//        * v0x728888 (Mode 2 Move / Mode 3 Unregister shared helper 0x72884c)
+//        * v0x71968c, v0x7199e0 (Mode 0 Equip Set inlined loops in 0x7192f8)
+//        * v0x719d24, v0x719e10, v0x71a100 (Mode 1 Register Set inlined loops in 0x719a7c)
+//    - v0x3e95cc (pch 0x3e96cc): cmp r4, #24 -> cmp r4, #14 (preset sanitizer loop bound).
+// =============================================================================
+function emitItemSetNullDisableLoop(loopVaddr, { rowPtr, idx, oneReg, zeroReg, label }) {
+  const STRNCPY = 0x13efe3c;
+  const BZERO = 0x13efdac;
+  const expectMovRow = (0xe1a00000 | rowPtr) >>> 0; // mov r0, r<rowPtr> (S=0 preserves Z flag)
+  const actualMovRow = rdOrig(loopVaddr + 0x10 + 0x100);
+  if (actualMovRow !== expectMovRow) {
+    throw new Error(
+      `${label} @v0x${(loopVaddr + 0x10).toString(16)}: expected mov r0, r${rowPtr} (0x${expectMovRow.toString(16)}), got 0x${actualMovRow.toString(16)}`,
+    );
+  }
+  const expectBzero = encBl(loopVaddr + 0x2c, BZERO);
+  const actualBzero = rdOrig(loopVaddr + 0x2c + 0x100);
+  if (actualBzero !== expectBzero) {
+    throw new Error(
+      `${label} @v0x${(loopVaddr + 0x2c).toString(16)}: expected bl 0x13efdac (0x${expectBzero.toString(16)}), got 0x${actualBzero.toString(16)}`,
+    );
+  }
+  const origStrbOne = encStrbImm12(oneReg, rowPtr, 42);
+  const newStrbZero = encStrbImm12(zeroReg, rowPtr, 42);
+  const origAddIdx = encAddImm8(idx, idx, 1);
+  const origBlStrncpy = encBl(loopVaddr + 0x20, STRNCPY);
+  const relocBlStrncpy = encBl(loopVaddr + 0x1c, STRNCPY);
+  const p = (off) => loopVaddr + off + 0x100;
+  emit(p(0x0c), 0xe1a01000, 0xe1b01000, `${label}: movs r1, r0 (test NULL from 0x19aba8)`);
+  emit(p(0x14), 0xe3510000, 0x0a000003, `${label}: beq 0x${(loopVaddr + 0x28).toString(16)}`);
+  emit(p(0x18), 0x0a000002, 0xe3a0202a, `${label}: mov r2, #42`);
+  emit(p(0x1c), 0xe3a0202a, relocBlStrncpy, `${label}: bl 0x13efe3c (relocated -4B)`);
+  emit(p(0x20), origBlStrncpy, origStrbOne, `${label}: strb r${oneReg}, [r${rowPtr}, #42] (valid 0..13 selectable=1)`);
+  emit(p(0x24), 0xea000001, 0xea000002, `${label}: b 0x${(loopVaddr + 0x34).toString(16)}`);
+  emit(p(0x30), origAddIdx, newStrbZero, `${label}: strb r${zeroReg}, [r${rowPtr}, #42] (NULL 14..15 selectable=0)`);
+  emit(p(0x38), origStrbOne, origAddIdx, `${label}: add r${idx}, r${idx}, #1`);
+}
+
+emit(0x00714b5c, 0xe3a01018, 0xe3a0100e, "item set UI cursor totalCount 24->14 (< 1/2 >..< 2/2 >)");
+emit(0x007288f0, 0x0a000004, 0x0a000003, "item set preview clear [r4+184]=0 on NULL preset");
+const ITEM_SET_LIST_LOOPS = [
+  { vaddr: 0x728888, rowPtr: 4, idx: 5, oneReg: 8, zeroReg: 6, label: "item set list (mode 2/3 @0x728888)" },
+  { vaddr: 0x71968c, rowPtr: 5, idx: 6, oneReg: 9, zeroReg: 11, label: "item set list (mode 0 op @0x71968c)" },
+  { vaddr: 0x7199e0, rowPtr: 5, idx: 7, oneReg: 8, zeroReg: 9, label: "item set list (mode 0 nav @0x7199e0)" },
+  { vaddr: 0x719d24, rowPtr: 5, idx: 7, oneReg: 8, zeroReg: 9, label: "item set list (mode 1 reg @0x719d24)" },
+  { vaddr: 0x719e10, rowPtr: 5, idx: 6, oneReg: 9, zeroReg: 11, label: "item set list (mode 1 ren @0x719e10)" },
+  { vaddr: 0x71a100, rowPtr: 5, idx: 7, oneReg: 8, zeroReg: 9, label: "item set list (mode 1 nav @0x71a100)" },
+];
+for (const cfg of ITEM_SET_LIST_LOOPS) {
+  emitItemSetNullDisableLoop(cfg.vaddr, cfg);
+}
+emit(0x003e96cc, encCmpImm8(4, 24), encCmpImm8(4, 14), "preset sanitizer loop bound 24->14");
+
+if (entries.length !== 210) {
+  throw new Error(`expected 210 total V9 patch words, got ${entries.length}`);
+}
+
 const header = `@nsobid-FB08F1D20FD1204FE7070672777F869B
 
-# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V9 (30 FULL PAGES)
+# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V9 (30 FULL PAGES, 210 WORDS)
 # N=3000 (0xBB8). box bitstream 7125B exact @0x278; presets 24->14 @0x1E4D (2418B block, 38B tail).
 # Fixes Issue #1: exact 30x100 full pages (no Page 30 last-8-slots B[0..7] mirror),
 #   B/C/D all 3000-sized (zero V7 R2 overflow), 23 Quest Reward snapshot sites 0x23F0->0x2EE0,
-#   Sort guard skips id==0 / id>=2991 / count<=0 and clamps count<=99 (zero B[] overflow).
+#   Sort guard skips id==0 / id>=2991 / count<=0 and clamps count<=99 (zero B[] overflow),
+#   Item Set UI capped to 14 sets (< 1/2 >..< 2/2 >, rows 15..16 disabled across all 4 modes, NULL preview cleared).
 # Layout: A 0x001A (0x2EE0 B); B 0x2EFA/0x2EFC (0x2EE0 B); C 0x5DDA (0x1770 B);
 #   D 0x754A (0xBB8 B + 2B pad); heap 0x8104; adj 0x80EA; preset 0x8108;
 #   rec 0x8131/32/34/36; obj 0x90F8.

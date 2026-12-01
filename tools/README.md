@@ -12,8 +12,8 @@
 |---|---|---|
 | [migrate-save.html](migrate-save.html) | **单文件零依赖浏览器一键存档迁移页**（双击打开、无需 Node.js；支持原版 `2300` → V9 `3000` 与旧 V7/V8 `2992` → V9 `3000`，内置槽位诊断、防二次迁移拦截与全量回读校验，直接下载 `system`） | 浏览器直接双击打开 `tools/migrate-save.html` |
 | [migrate-save-v7.mjs](migrate-save-v7.mjs) | 命令行无损迁移工具（默认 `legacy 2300 -> v9 3000`；支持 `--from=legacy\|v7`、`--to=v9\|v7`、`--inspect`、`--selftest` 及防二次迁移拦截） | `node tools/migrate-save-v7.mjs <system或.hnt> --out <输出路径> [--from=legacy\|v7] [--to=v9\|v7]` |
-| [build-v9-patch.mjs](build-v9-patch.mjs) | V9 3000 槽（整 30 页）道具箱补丁生成器：逐条校验原版 `main.140.flat.bin` 机器码并生成 159 行 `patch/1.4.0.pchtxt`（含全扩 `A/B/C/D`、23 处任务报酬快照与排序守卫+数量钳位） | `node tools/build-v9-patch.mjs [--out patch/1.4.0.pchtxt]` |
-| [verify-v9-patch.mjs](verify-v9-patch.mjs) | V9 ARM32 离线指令执行仿真器与 10 项门禁校验（实跑 `0x198F04..0x19B360`、`0x3DF1B8..0x3DF378`、`0x667DC0..0x667FB0` 与真实存档端到端 Load→Sort→Save，带内存越界哨兵） | `node tools/verify-v9-patch.mjs` |
+| [build-v9-patch.mjs](build-v9-patch.mjs) | V9 3000 槽（整 30 页）道具箱补丁生成器：逐条校验原版 `main.140.flat.bin` 机器码并生成 210 行 `patch/1.4.0.pchtxt`（含全扩 `A/B/C/D`、23 处任务报酬快照、排序守卫+数量钳位与全 4 模式 14 组道具个人组合 UI 闭环） | `node tools/build-v9-patch.mjs [--out patch/1.4.0.pchtxt]` |
+| [verify-v9-patch.mjs](verify-v9-patch.mjs) | V9 ARM32 离线指令执行仿真器与 11 项门禁校验（实跑 `0x198F04..0x19B360`、`0x3DF1B8..0x3DF378`、`0x667DC0..0x667FB0`、`0x553A74`/`0x5530B8` 6 向、`0x72874C`/`0x3E9500`/`0x72884C`（mode 2/3/4）+ 5 处 Mode 0/1 内联循环、解码负测与真实存档端到端 Load→Sort→Save，带内存越界哨兵） | `node tools/verify-v9-patch.mjs` |
 | [box-slot-tool.mjs](box-slot-tool.mjs) | 按 19-bit LSB-first 位流读写 `.hnt` 猎人块的道具箱（`0x278`，2,992 槽）或道具袋（`+10175`，32 槽） | `node tools/box-slot-tool.mjs read <save.hnt> [start] [end] [--pouch]` |
 | [build-v7.mjs](build-v7.mjs) | 早期 V7 道具箱补丁生成器（历史归档） | `node tools/build-v7.mjs` |
 | [build-v7-final.mjs](build-v7-final.mjs) | 补丁站点与旧 V8 辅助表扩容实验生成脚本（历史归档） | `node tools/build-v7-final.mjs` |

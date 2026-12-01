@@ -44,6 +44,7 @@ import {
   summarizeCtcDiff,
   summarizeSbcDiff,
 } from './ctc-sbc.mjs';
+import { inspectNro } from './nro.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(HERE, '..', '..', 'docs', 'data');
@@ -918,6 +919,7 @@ export async function diffModDirectory(modRoot, { romfsDir = null, flatPath = nu
   const symbols = loadSymbols();
   const patches = [];
   const arcDiffs = [];
+  const nroPlugins = [];
   const otherFiles = [];
   const errors = [];
 
@@ -931,6 +933,8 @@ export async function diffModDirectory(modRoot, { romfsDir = null, flatPath = nu
       } else if (lower.endsWith('.ips')) {
         const parsed = parseIps(fs.readFileSync(full), rel);
         patches.push({ file: rel, ...(await disassemblePatch(parsed, { flatPath, flatBuf, baseMode, symbols })) });
+      } else if (lower.endsWith('.nro')) {
+        nroPlugins.push({ file: rel, ...inspectNro(fs.readFileSync(full), { label: rel }) });
       } else if (lower.endsWith('.arc')) {
         const basePath = resolveBaselineArc(rel, romfsDir);
         if (basePath) {
@@ -951,7 +955,25 @@ export async function diffModDirectory(modRoot, { romfsDir = null, flatPath = nu
     }
   }
 
-  return { modRoot, romfsDir, patches, arcDiffs, otherFiles, errors };
+  return { modRoot, romfsDir, patches, arcDiffs, nroPlugins, otherFiles, errors };
+}
+
+function formatNroMarkdown(n) {
+  const segByName = Object.fromEntries((n.segments ?? []).map(s => [s.name, s]));
+  const exportsList = n.exports ?? [];
+  const importsList = n.imports ?? [];
+  const lines = [
+    `### NRO0 Plugin: \`${n.file ?? n.label ?? '<input>'}\` (${n.fileSize ?? n.nroSize ?? '?'} B, sha256=\`${(n.sha256 ?? '').slice(0, 16)}\`)`,
+    `- Layout: \`.text=${segByName.text?.size ?? 0} B\`, \`.ro=${segByName.ro?.size ?? 0} B\`, \`.data=${segByName.data?.size ?? 0} B\`, \`.bss=${segByName.bss?.size ?? 0} B\`, \`mod0=${n.mod0OffsetHex ?? ('0x' + (n.mod0Offset ?? 0).toString(16))}\``,
+    `- Symbols: exports=${n.exportCount ?? exportsList.length}, imports=${n.importCount ?? importsList.length}, relocs=${n.relocations?.totalCount ?? 0}`,
+  ];
+  if (exportsList.length) {
+    lines.push(`- Exports: ${exportsList.slice(0, 12).map(s => `\`${s.name}\``).join(', ')}${exportsList.length > 12 ? ` (+${exportsList.length - 12})` : ''}`);
+  }
+  if (importsList.length) {
+    lines.push(`- Imports: ${importsList.slice(0, 12).map(s => `\`${s.name}\``).join(', ')}${importsList.length > 12 ? ` (+${importsList.length - 12})` : ''}`);
+  }
+  return lines.join('\n');
 }
 
 function formatPatchMarkdown(p) {
@@ -1022,7 +1044,11 @@ function formatArcMarkdown(d, label = 'ARC Diff') {
 
 export async function runSelfTest() {
   const failures = [];
-  const assert = (cond, msg) => { if (!cond) failures.push(msg); };
+  let checks = 0;
+  const assert = (cond, msg) => {
+    checks++;
+    if (!cond) failures.push(msg);
+  };
 
   // 1. Positive + negative PCHTXT
   const pchOk = parsePchtxt([
@@ -1322,7 +1348,81 @@ export async function runSelfTest() {
   assert(csCtc && csCtc.semantic.changedGroupCount === 1 && csCtc.semantic.changedNodeCount === 1, 'CTC chain/node diff detected');
   assert(csSbc && csSbc.semantic.bboxChanged === true && csSbc.semantic.changedFaceCount === 1 && csSbc.semantic.changedVertexCount === 1, 'SBC geometry/surfaceAttr/AABB diff detected');
 
-  return { ok: failures.length === 0, checks: 31, failures };
+  // 8. NRO0/MOD0 plugin integration in mod-diff (negative + end-to-end inspectNro -> formatNroMarkdown closure)
+  let badNroThrew = false;
+  try { inspectNro(Buffer.from('NOT_AN_NRO_BUFFER_AT_ALL_00000000')); } catch { badNroThrew = true; }
+  assert(badNroThrew, 'negative: invalid NRO0 rejected by mod-diff inspectNro');
+
+  const synthNro = (() => {
+    const b = Buffer.alloc(0x3000, 0);
+    b.writeUInt32LE(0xea00001e, 0x00);
+    b.writeUInt32LE(0x1000, 0x04); // mod0Offset
+    b.write('NRO0', 0x10, 'latin1');
+    b.writeUInt32LE(0x3000, 0x18); // nroSize
+    b.writeUInt32LE(0x0000, 0x20); b.writeUInt32LE(0x1000, 0x24); // .text
+    b.writeUInt32LE(0x1000, 0x28); b.writeUInt32LE(0x1000, 0x2c); // .ro
+    b.writeUInt32LE(0x2000, 0x30); b.writeUInt32LE(0x1000, 0x34); // .data
+    b.writeUInt32LE(0x1000, 0x38); // bssSize
+    // MOD0 at 0x1000 -> .dynamic at 0x2000, bss [0x3000, 0x4000)
+    b.write('MOD0', 0x1000, 'latin1');
+    b.writeInt32LE(0x1000, 0x1004);
+    b.writeInt32LE(0x2000, 0x1008);
+    b.writeInt32LE(0x3000, 0x100c);
+    b.writeInt32LE(0x2000, 0x1018);
+    // .dynstr at 0x1020
+    const strtab = 0x1020;
+    const dynstr = Buffer.from('\0forge_onLoad\0forge_hook_create\0', 'utf8');
+    dynstr.copy(b, strtab);
+    const expNameOff = 1;
+    const impNameOff = 1 + 'forge_onLoad\0'.length;
+    // .dynsym at 0x1080: [0] STN_UNDEF, [1] forge_onLoad (export), [2] forge_hook_create (import)
+    const symtab = 0x1080;
+    b.writeUInt32LE(expNameOff, symtab + 16);
+    b.writeUInt32LE(0x0100, symtab + 20);
+    b[symtab + 28] = (1 << 4) | 2; // STB_GLOBAL | STT_FUNC
+    b.writeUInt16LE(1, symtab + 30);
+    b.writeUInt32LE(impNameOff, symtab + 32);
+    b[symtab + 44] = (1 << 4) | 0; // STB_GLOBAL | STT_NOTYPE
+    b.writeUInt16LE(0, symtab + 46);
+    // DT_HASH at 0x10c0: nbucket=2, nchain=3
+    const hashOff = 0x10c0;
+    b.writeUInt32LE(2, hashOff);
+    b.writeUInt32LE(3, hashOff + 4);
+    // .rel.dyn at 0x1100 (1x R_ARM_RELATIVE) and .rel.plt at 0x1110 (1x R_ARM_JUMP_SLOT -> sym 2)
+    const relOff = 0x1100;
+    b.writeUInt32LE(0x2400, relOff);
+    b.writeUInt32LE(23, relOff + 4);
+    const jmprelOff = 0x1110;
+    b.writeUInt32LE(0x2500, jmprelOff);
+    b.writeUInt32LE(((2 << 8) | 22) >>> 0, jmprelOff + 4);
+    // .dynamic at 0x2000
+    const dyn = [
+      [5, strtab], [10, dynstr.length], [6, symtab], [11, 16], [4, hashOff],
+      [17, relOff], [18, 8], [19, 8], [23, jmprelOff], [2, 8], [20, 17], [0, 0],
+    ];
+    for (let i = 0; i < dyn.length; i++) {
+      b.writeInt32LE(dyn[i][0], 0x2000 + i * 8);
+      b.writeUInt32LE(dyn[i][1] >>> 0, 0x2000 + i * 8 + 4);
+    }
+    return b;
+  })();
+  const inspectedNro = inspectNro(synthNro, { label: 'romfs/nativeNX/plugins/demo.nro' });
+  assert(
+    inspectedNro.exportCount === 1 && inspectedNro.importCount === 1 && inspectedNro.relocations.totalCount === 2,
+    'end-to-end inspectNro parses synthetic NRO0 exports/imports/relocs',
+  );
+  const nroMd = formatNroMarkdown({ file: 'romfs/nativeNX/plugins/demo.nro', ...inspectedNro });
+  assert(
+    nroMd.includes('12288 B') && nroMd.includes(inspectedNro.sha256.slice(0, 16))
+      && nroMd.includes('.text=4096 B') && nroMd.includes('.ro=4096 B')
+      && nroMd.includes('.data=4096 B') && nroMd.includes('.bss=4096 B')
+      && nroMd.includes('mod0=0x1000')
+      && nroMd.includes('exports=1, imports=1, relocs=2')
+      && nroMd.includes('forge_onLoad') && nroMd.includes('forge_hook_create'),
+    'end-to-end inspectNro() -> formatNroMarkdown() closure matches schema',
+  );
+
+  return { ok: failures.length === 0, checks, failures };
 }
 
 function usage(msg) {
@@ -1379,6 +1479,7 @@ async function main(argv) {
     const md = [
       `# MHGU Mod Diff Report: ${pos[0]}`,
       ...res.patches.map(formatPatchMarkdown),
+      ...(res.nroPlugins ?? []).map(formatNroMarkdown),
       ...res.arcDiffs.map(d => d.baseline ? formatArcMarkdown(d, `ARC: ${d.file}`) : `### ARC: \`${d.file}\` (${d.modCount} entries, no baseline)`),
       res.otherFiles.length ? `### Other Files (${res.otherFiles.length})\n` + res.otherFiles.map(f => `- \`${f.file}\` (${f.size} B)`).join('\n') : '',
       res.errors.length ? `### Parse Errors (${res.errors.length})\n` + res.errors.map(e => `- \`${e.file}\`: ${e.error}`).join('\n') : '',

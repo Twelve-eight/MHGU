@@ -1,10 +1,11 @@
 @nsobid-FB08F1D20FD1204FE7070672777F869B
 
-# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V9 (30 FULL PAGES)
+# MHGU [0100770008DD8000] v1.4.0 - ITEM BOX EXPANSION V9 (30 FULL PAGES, 210 WORDS)
 # N=3000 (0xBB8). box bitstream 7125B exact @0x278; presets 24->14 @0x1E4D (2418B block, 38B tail).
 # Fixes Issue #1: exact 30x100 full pages (no Page 30 last-8-slots B[0..7] mirror),
 #   B/C/D all 3000-sized (zero V7 R2 overflow), 23 Quest Reward snapshot sites 0x23F0->0x2EE0,
-#   Sort guard skips id==0 / id>=2991 / count<=0 and clamps count<=99 (zero B[] overflow).
+#   Sort guard skips id==0 / id>=2991 / count<=0 and clamps count<=99 (zero B[] overflow),
+#   Item Set UI capped to 14 sets (< 1/2 >..< 2/2 >, rows 15..16 disabled across all 4 modes, NULL preview cleared).
 # Layout: A 0x001A (0x2EE0 B); B 0x2EFA/0x2EFC (0x2EE0 B); C 0x5DDA (0x1770 B);
 #   D 0x754A (0xBB8 B + 2B pad); heap 0x8104; adj 0x80EA; preset 0x8108;
 #   rec 0x8131/32/34/36; obj 0x90F8.
@@ -172,4 +173,55 @@
 00669334 E02E02E3   // quest reward fn6691c0 restore boxBackup1 0x2EE0
 0066a354 E02E02E3   // quest reward fn66a240 restore boxBackup2 0x2EE0
 0066a378 E02E02E3   // quest reward fn66a240 restore boxBackup1 0x2EE0
+00714b5c 0E10A0E3   // item set UI cursor totalCount 24->14 (< 1/2 >..< 2/2 >)
+007288f0 0300000A   // item set preview clear [r4+184]=0 on NULL preset
+00728994 0010B0E1   // item set list (mode 2/3 @0x728888): movs r1, r0 (test NULL from 0x19aba8)
+0072899c 0300000A   // item set list (mode 2/3 @0x728888): beq 0x7288b0
+007289a0 2A20A0E3   // item set list (mode 2/3 @0x728888): mov r2, #42
+007289a4 641D33EB   // item set list (mode 2/3 @0x728888): bl 0x13efe3c (relocated -4B)
+007289a8 2A80C4E5   // item set list (mode 2/3 @0x728888): strb r8, [r4, #42] (valid 0..13 selectable=1)
+007289ac 020000EA   // item set list (mode 2/3 @0x728888): b 0x7288bc
+007289b8 2A60C4E5   // item set list (mode 2/3 @0x728888): strb r6, [r4, #42] (NULL 14..15 selectable=0)
+007289c0 015085E2   // item set list (mode 2/3 @0x728888): add r5, r5, #1
+00719798 0010B0E1   // item set list (mode 0 op @0x71968c): movs r1, r0 (test NULL from 0x19aba8)
+007197a0 0300000A   // item set list (mode 0 op @0x71968c): beq 0x7196b4
+007197a4 2A20A0E3   // item set list (mode 0 op @0x71968c): mov r2, #42
+007197a8 E35933EB   // item set list (mode 0 op @0x71968c): bl 0x13efe3c (relocated -4B)
+007197ac 2A90C5E5   // item set list (mode 0 op @0x71968c): strb r9, [r5, #42] (valid 0..13 selectable=1)
+007197b0 020000EA   // item set list (mode 0 op @0x71968c): b 0x7196c0
+007197bc 2AB0C5E5   // item set list (mode 0 op @0x71968c): strb r11, [r5, #42] (NULL 14..15 selectable=0)
+007197c4 016086E2   // item set list (mode 0 op @0x71968c): add r6, r6, #1
+00719aec 0010B0E1   // item set list (mode 0 nav @0x7199e0): movs r1, r0 (test NULL from 0x19aba8)
+00719af4 0300000A   // item set list (mode 0 nav @0x7199e0): beq 0x719a08
+00719af8 2A20A0E3   // item set list (mode 0 nav @0x7199e0): mov r2, #42
+00719afc 0E5933EB   // item set list (mode 0 nav @0x7199e0): bl 0x13efe3c (relocated -4B)
+00719b00 2A80C5E5   // item set list (mode 0 nav @0x7199e0): strb r8, [r5, #42] (valid 0..13 selectable=1)
+00719b04 020000EA   // item set list (mode 0 nav @0x7199e0): b 0x719a14
+00719b10 2A90C5E5   // item set list (mode 0 nav @0x7199e0): strb r9, [r5, #42] (NULL 14..15 selectable=0)
+00719b18 017087E2   // item set list (mode 0 nav @0x7199e0): add r7, r7, #1
+00719e30 0010B0E1   // item set list (mode 1 reg @0x719d24): movs r1, r0 (test NULL from 0x19aba8)
+00719e38 0300000A   // item set list (mode 1 reg @0x719d24): beq 0x719d4c
+00719e3c 2A20A0E3   // item set list (mode 1 reg @0x719d24): mov r2, #42
+00719e40 3D5833EB   // item set list (mode 1 reg @0x719d24): bl 0x13efe3c (relocated -4B)
+00719e44 2A80C5E5   // item set list (mode 1 reg @0x719d24): strb r8, [r5, #42] (valid 0..13 selectable=1)
+00719e48 020000EA   // item set list (mode 1 reg @0x719d24): b 0x719d58
+00719e54 2A90C5E5   // item set list (mode 1 reg @0x719d24): strb r9, [r5, #42] (NULL 14..15 selectable=0)
+00719e5c 017087E2   // item set list (mode 1 reg @0x719d24): add r7, r7, #1
+00719f1c 0010B0E1   // item set list (mode 1 ren @0x719e10): movs r1, r0 (test NULL from 0x19aba8)
+00719f24 0300000A   // item set list (mode 1 ren @0x719e10): beq 0x719e38
+00719f28 2A20A0E3   // item set list (mode 1 ren @0x719e10): mov r2, #42
+00719f2c 025833EB   // item set list (mode 1 ren @0x719e10): bl 0x13efe3c (relocated -4B)
+00719f30 2A90C5E5   // item set list (mode 1 ren @0x719e10): strb r9, [r5, #42] (valid 0..13 selectable=1)
+00719f34 020000EA   // item set list (mode 1 ren @0x719e10): b 0x719e44
+00719f40 2AB0C5E5   // item set list (mode 1 ren @0x719e10): strb r11, [r5, #42] (NULL 14..15 selectable=0)
+00719f48 016086E2   // item set list (mode 1 ren @0x719e10): add r6, r6, #1
+0071a20c 0010B0E1   // item set list (mode 1 nav @0x71a100): movs r1, r0 (test NULL from 0x19aba8)
+0071a214 0300000A   // item set list (mode 1 nav @0x71a100): beq 0x71a128
+0071a218 2A20A0E3   // item set list (mode 1 nav @0x71a100): mov r2, #42
+0071a21c 465733EB   // item set list (mode 1 nav @0x71a100): bl 0x13efe3c (relocated -4B)
+0071a220 2A80C5E5   // item set list (mode 1 nav @0x71a100): strb r8, [r5, #42] (valid 0..13 selectable=1)
+0071a224 020000EA   // item set list (mode 1 nav @0x71a100): b 0x71a134
+0071a230 2A90C5E5   // item set list (mode 1 nav @0x71a100): strb r9, [r5, #42] (NULL 14..15 selectable=0)
+0071a238 017087E2   // item set list (mode 1 nav @0x71a100): add r7, r7, #1
+003e96cc 0E0054E3   // preset sanitizer loop bound 24->14
 @stop

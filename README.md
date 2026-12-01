@@ -10,19 +10,20 @@
 
 ### 1. 道具箱扩容补丁 V9（30 满页 / 3,000 槽）
 
-- **补丁入口**：[patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（V9 主线，159 行 ARM32 补丁；旧 V8 归档于 [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)，严禁叠加启用）
+- **补丁入口**：[patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（V9 主线，210 行 ARM32 补丁；旧 V8 归档于 [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)，严禁叠加启用）
 - **核心改动**：将原版 `2,300` 格（23 页，`0x8FC`）道具箱扩容至 **整 30 页 `3,000` 格（`0xBB8`）**、道具预设由 24 组调整为 14 组。V9 彻底解决了 Issue #1 的全部底层根因：
   - `3000 = 30 × 100` 满页对齐，根治 V7/V8 第 30 页末 8 格（`A[2992..2999]`）物理重叠 `B[0..7]` 的镜像 Bug；
   - `A/B/C/D` 全部扩至 `3,000` 条（对象长 `0x90F8`），彻底消除 V7 `R2` 写穿 `heap_ptr` 与预设区；
   - 修补任务报酬结算界面（`0x667DC0..0x66A278`）23 处遗漏的 `0x23F0 → 0x2EE0` 道具箱快照；
-  - 排序累加守卫（`0x199cb8..0x199ce8`）拦截 `id == 0`、`id >= 2991`、`count <= 0` 并钳位 `count <= 99`，数学上保证排序输出不超过 `3,000` 堆叠。
+  - 排序累加守卫（`0x199cb8..0x199ce8`）拦截 `id == 0`、`id >= 2991`、`count <= 0` 并钳位 `count <= 99`，数学上保证排序输出不超过 `3,000` 堆叠；
+  - 道具个人组合 UI 收口至 14 组（`v0x714a5c` 上限 `24 → 14` 显示 `< 1/2 >..< 2/2 >`，全 4 模式共 6 处列表循环统一将第 2 页 `15:/16:` 置灰不可选，空指针预览清零防复用第 1 套，装备 40 组合与随从猫 24 组合零触碰）。
 - **零命令行浏览器一键迁移工具（推荐）**：直接用原版存档加载 V9 后点 Sort 会把旧预设区解码为第 24–30 页幻影道具。启用前请先备份原版 `system`，双击打开 [tools/migrate-save.html](tools/migrate-save.html)（无需安装 Node.js）一键迁移并下载 `system`；也支持命令行脚本（同时支持旧 V7/V8 `2992` 槽无损升至 V9 `3000` 槽）：
 
   ```bash
   node tools/migrate-save-v7.mjs <备份的system或.hnt> --out <迁移后的system或.hnt>
   ```
 
-- **离线验证与边界**：已通过真实 ARM32 指令仿真（[tools/verify-v9-patch.mjs](tools/verify-v9-patch.mjs) `10/10 PASS`）与迁移自测闭环；尚未完成真机/Eden 完整实机回归，**请务必保留原版备份并在副本上测试**；完整安装步骤与残余边界（`0x19B1F4` 预设互换仅持久化前 14 组）见 [patch/INSTALL.md](patch/INSTALL.md)。
+- **验证与边界**：210 词完整版已通过真实 ARM32 指令仿真（[tools/verify-v9-patch.mjs](tools/verify-v9-patch.mjs) **`11/11 PASS`** `[C]`，含全部 6 处个人组合循环、`0x72874C`/`0x3E9500`/`0x5530B8` 6 向与解码负测）；170 词核心版已由用户在 **Yuzu 1734 实机完成全流程验证 `[C]`**（满箱 `3,000 / 3,000` 格排序/任务结算/保存读档与 `< 1/2 >..< 2/2 >` 光标锁止正常，实机写出存档 `ghost=0, oob=0, zero=0`、`V9=14/14`）；新增 `+40` 词 Mode 0/1 第 2 页视觉置灰复测及 Eden / Switch 实机仍标 `[U]`，**请务必保留原版备份**；完整安装步骤与残余边界见 [patch/INSTALL.md](patch/INSTALL.md)。
 
 ### 2. 跨平台网页存档编辑器
 
@@ -53,7 +54,7 @@
 
 | 板块 | 当前进度与已证实指标 `[C]` | 验证状态与主要缺口 | 权威依据 |
 |---|---|---|---|
-| **道具箱扩容（V9 30 满页）** | `2,300 -> 3,000` 格（整 30 页 × 100），159 行 ARM32 补丁（含全扩 `A/B/C/D`、23 处报酬快照与排序守卫+数量钳位）、离线 ARM32 仿真 `verify-v9-patch.mjs`、`migrate-save.html` 与 `migrate-save-v7.mjs` 离线闭环 | **离线仿真全绿，待实机回归**：ARM32 机器码仿真与存档往返全通过；仍缺 Eden/Switch 实机 30 页开箱/排序/任务结算/重载实测 | [patch/INSTALL.md](patch/INSTALL.md)、[docs/patches/issue1-sort-rootcause-20261124.md](docs/patches/issue1-sort-rootcause-20261124.md) |
+| **道具箱扩容（V9 30 满页）** | `2,300 -> 3,000` 格（整 30 页 × 100），210 行 ARM32 补丁（含全扩 `A/B/C/D`、23 处报酬快照、排序守卫+数量钳位与全 4 模式 14 组个人组合 UI 闭环）、ARM32 仿真 `verify-v9-patch.mjs`（`11/11` `[C]`）、`migrate-save.html` 与 `migrate-save-v7.mjs` | **Yuzu 1734 170 词核心实机通过 `[C]`**（满箱 `3,000/3,000` 槽排序/任务/存读档/14 组光标锁止全绿）；`+40` 词 Mode 0/1 第 2 页置灰经 `Arm32Sim` `[C]`、实机视觉与 Eden / Switch `[U]` | [patch/INSTALL.md](patch/INSTALL.md)、[docs/patches/issue1-sort-rootcause-20261124.md](docs/patches/issue1-sort-rootcause-20261124.md) |
 | **网页存档编辑器** | `system`（`5,159,100 B`）/ `.hnt`（`1,177,760 B`）解析、4 项离线安全/边界测试与 `roundtrip.mjs` 就绪 | **部分验证**：浏览器内存编辑与合成单元测试通过；缺真实模拟器存档导入/导出回读实机闭环 | [editor/README.md](editor/README.md)、[DEVELOP.md](DEVELOP.md) |
 | **存档字节布局映射** | `.hnt` 猎人块 **87.8%** 结构级（`226,754 B` 成员层 100% + `950,374 B` 尾部透传缓存约 85%）、**~14.9%** 字段级（~175 KB） | **需私有快照复算**：基于私有存档快照测算（`tools/mhgu/mon/size-final.mjs`），无法直接从克隆仓库重算 | [docs/save-layout/coverage-map.md](docs/save-layout/coverage-map.md)、[docs/PROGRESS.md](docs/PROGRESS.md) |
 | **ARM32 代码地图** | `.text` 共 **`52,692` 个函数 / `5,228,277` 条指令**（由 `23,885` 区域重切），识别 **`3,201` 个类** | **可无镜像核验分母**：追踪文件 `docs/data/functions-retile.csv.gz` 与 `docs/data/class-inventory.tsv` | [docs/analysis/code/inventory/RETILE.md](docs/analysis/code/inventory/RETILE.md) |

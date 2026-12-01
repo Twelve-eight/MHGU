@@ -1,0 +1,436 @@
+key	kind	vaddr	target_vaddr	word0	word1	bx_lr_stub	band	subsystem	owner_class	evidence	description
+got:0x01838ba8	got_singleton	0x01838ba8	0x02126498	0x02126498	0x0172f1a4	0	got	stage_camera	sArea	[C]	MT Framework 基础区域管理器单例 sArea (14,408 B, DTI reg 0xb8866c)
+got:0x01838bb4	got_singleton	0x01838bb4	0x0188ca48	0x0188ca48	0x0184c268	0	got	stage_camera	sGameControl	[C]	全局游戏与换区控制单例 sGameControl (176 B, +0x30 槽/+0x49..+0x51 换区/+0x4c 区域型/+0x5e..+0x5f 音量)
+got:0x01838bbc	got_singleton	0x01838bbc	0x01885468	0x01885468	0x01851fe0	0	got	otomo	sOtomo	[C]	随从猫管理器单例 sOtomo (304,548 B, +0x1c/+0x20/+0x24 随从实例槽)
+got:0x01838bc0	got_singleton	0x01838bc0	0x01851fe0	0x01851fe0	0x01896c20	0	got	monster	sEnemy	[C]	怪物管理器单例 sEnemy (10,880 B, [+0x1c + 4*i] 最多 10 槽怪物指针)
+got:0x01838bcc	got_singleton	0x01838bcc	0x01856b18	0x01856b18	0x018583a8	0	got	player	sEquip	[C]	装备基础单例 sEquip (604 B, 通用文本槽 +0x124)
+got:0x01838bd4	got_singleton	0x01838bd4	0x01899220	0x01899220	0x01899458	0	got	ui_hud	sMessage	[C]	大厅与界面 GMD 消息管理器单例 sMessage (164 B, +0x5c 42 槽大厅 GMD)
+got:0x01838bd8	got_singleton	0x01838bd8	0x01899458	0x01899458	0x01898ca8	0	got	ui_hud	sUI	[C]	全局 UI 管理器单例 sUI / UI_MANAGER (17,904 B, +0x154 HUD/+0x160 uUIItemBox/+0x200 软键盘/+0x45cc UI 控制选项)
+got:0x01838be0	got_singleton	0x01838be0	0x01896f5c	0x01896f5c	0x018509e8	0	got	audio	sSoundControl	[C]	音频与 BGM 控制单例 sSoundControl (7,232 B, +0x24 BGM/+0x25..+0x26 SE 实时音量)
+got:0x01838be4	got_singleton	0x01838be4	0x018509e8	0x018509e8	0x0172f1fc	0	got	effect	sFestaProofEffect	[C]	MHGU 粒子特效管理器单例 sFestaProofEffect (2,160 B)
+got:0x01838c70	got_singleton	0x01838c70	0x018977a0	0x018977a0	0x0172f570	0	got	stage_camera	sStage	[C]	场地管理器单例 sStage (1,200 B, +0x1a4 换区位/+0x388+4*area 区域触发对象)
+got:0x01838d28	got_singleton	0x01838d28	0x0188ad90	0x0188ad90	0x02126f48	0	got	quest_save	sQuest	[C]	任务管理器单例 sQuest (7,144 B, +0x1c 计时/+0x50 阶段/+0xb4 rQuestGroup/+0xe0 当前任务号)
+got:0x01838d2c	got_singleton	0x01838d2c	0x02126f48	0x02126f48	0x021217e8	0	got	system_input	sUnit	[C]	MT Framework 单位帧更新队列单例 sUnit (427,808 B, MoveLine 调度)
+got:0x01838d74	got_singleton	0x01838d74	0x0188ae38	0x0188ae38	0x018571e8	0	got	quest_save	sQuestSelector	[C]	任务柜台与接取状态单例 sQuestSelector (57,624 B, +0xd65 接取/出发标志/+0xd68 任务号)
+got:0x01838d78	got_singleton	0x01838d78	0x018571e8	0x018571e8	0x018843f0	0	got	system_input	sFestaFileLoader	[C]	异步归档请求加载器单例 sFestaFileLoader (80 B)
+got:0x01838d7c	got_singleton	0x01838d7c	0x018843f0	0x018843f0	0x01885b58	0	got	network	sFestaNetwork	[C]	联机会话与大厅同步管理器单例 sFestaNetwork (90,744 B, +0x63e 在线标志)
+got:0x01838d80	got_singleton	0x01838d80	0x01885b58	0x01885b58	0x02126764	0	got	player	sPlayer	[C]	玩家管理器单例 sPlayer (40,224 B, [+0x1c + 4*i] 4 名猎人实例/+0x9c5c 本地索引)
+got:0x01838d84	got_singleton	0x01838d84	0x02126764	0x02126764	0x01897f78	0	got	system_input	sMain	[C]	引擎主循环单例 sMain (229,952 B, +0x38 帧率/+0x68 帧步长/+0x380e8 系统 ticks)
+got:0x01838d88	got_singleton	0x01838d88	0x01897f78	0x01897f78	0x018985a0	0	got	quest_save	sUserInfo	[C]	玩家档案与持久进度单例 sUserInfo (17,584 B, +0x24 金钱/+0x42c 通关位图/+0x35b0 图鉴/+0x446c..+0x446e 选项)
+got:0x01838d90	got_singleton	0x01838d90	0x0184d750	0x0184d750	0x01889ec0	0	got	stage_camera	sFestaCamera	[C]	任务/场地相机管理器单例 sFestaCamera (7,312 B, +0x54 当前活动相机指针)
+got:0x01838d94	got_singleton	0x01838d94	0x01889ec0	0x01889ec0	0x018581c8	0	got	stage_camera	sPop	[C]	场地采集点刷新管理器单例 sPop (232 B)
+got:0x01838da0	got_singleton	0x01838da0	0x01892550	0x01892550	0x0188c4c8	0	got	monster	sShell	[C]	弹壳/投射物管理器单例 sShell (30,108 B, [+0x1c + 4*type] rShell 资源表)
+got:0x01838db0	got_singleton	0x01838db0	0x02126998	0x02126998	0x0184e318	0	got	system_input	sRender	[C]	MT Framework 渲染器单例 sRender (4,504,312 B, +184/+188 nvnWindowSetCrop 宽高)
+got:0x01838ec0	got_singleton	0x01838ec0	0x0188c76c	0x0188c76c	0x01889fbc	0	got	quest_save	sFestaSaveData	[C]	存档槽选择与元数据单例 sFestaSaveData (140 B, +0x51 当前角色存档槽 0..2)
+got:0x01838fc0	got_singleton	0x01838fc0	0x018979f0	0x018979f0	0x01730298	0	got	stage_camera	sVillage	[C]	村庄场景与大厅设施管理器单例 sVillage (1,152 B)
+got:0x0183931c	got_singleton	0x0183931c	0x0188c670	0x0188c670	0x021270e0	0	got	system_input	sFestaPad	[C]	游戏层按键映射管理器单例 sFestaPad (27,728 B, +0x6b98 玩法按键/+0x6bf0 菜单按键)
+got:0x01839394	got_singleton	0x01839394	0x01856fe8	0x01856fe8	0x01730fbc	0	got	quest_save	sEquipBox	[C]	装备箱与套装预设管理器单例 sEquipBox (261,108 B, 2000 猎人+1000 随从+40 套装)
+got:0x01839450	got_singleton	0x01839450	0x02126a64	0x02126a64	0x021262e8	0	got	system_input	sResource	[C]	MT Framework 资源缓存管理器单例 sResource (181,336 B)
+got:0x018394b0	got_singleton	0x018394b0	0x0188a0d4	0x0188a0d4	0x017314fc	0	got	effect	sProofEffect	[C]	基础粒子特效管理器单例 sProofEffect (112 B)
+got:0x0183a81c	got_singleton	0x0183a81c	0x01858438	0x01858438	0x015a0170	0	got	quest_save	sItemBox	[C]	道具箱与道具预设管理器单例 sItemBox (29,412 B, +0x62f4 24x170 B 道具套装)
+got:0x0183a828	got_singleton	0x0183a828	0x018584b8	0x018584b8	0x0173e3f8	0	got	quest_save	sItemPouch	[C]	随身道具袋管理器单例 sItemPouch (428 B, 32 槽)
+got:0x0183cbc0	got_singleton	0x0183cbc0	0x02126d8c	0x02126d8c	0x017548b4	0	got	audio	sSound	[C]	MT Framework 音频引擎核心单例 sSound (206,976 B)
+got:0x0183cbfc	got_singleton	0x0183cbfc	0x02126888	0x02126888	0x0162aa24	0	got	system_input	sPad	[C]	MT Framework 原始手柄输入单例 sPad (27,552 B, +0x6b60 当前槽)
+got:0x0183e7a8	got_singleton	0x0183e7a8	0x01896b78	0x01896b78	0x017693e0	0	got	player	sHunterArts	[C]	狩技静态资源管理器单例 sHunterArts (36 B, 管理 rHunterArtsData 句柄)
+got:0x01839618	got_table	0x01839618	0x01732a68	0x01732a68	0x015982ec	0	got	monster	sEnemy	[C]	GOT 指针 -> 怪物 137 槽文件清单指针表 reg_files (0x01732a68)
+got:0x0183cd48	got_table	0x0183cd48	0x01755698	0x01755698	0x00000000	0	got	monster	uShellEnemy	[C]	GOT 指针 -> 怪物弹壳 EmBase01 构造消息虚表基址 (+8 为虚表)
+got:0x0183ec4c	got_table	0x0183ec4c	0x0162d9f0	0x0162d9f0	0x0000004d	0	got	quest_save	sUserInfo	[C]	GOT 指针 -> 猎人笔记图鉴 123 槽静态列表 notes_list (0x0162d9f0)
+got:0x0183fef0	got_table	0x0183fef0	0x01634418	0x01634418	0x0000002e	0	got	ui_hud	sUI	[C]	GOT 指针 -> 场地交互气泡图标表 popicon_table (0x24 x 12 B)
+got:0x0183fff0	got_table	0x0183fff0	0x01635354	0x01635354	0xffffffff	0	got	monster	cUIOQuestMapIcon	[C]	GOT 指针 -> 怪物小地图图标尺寸表 reg_mapicon (89 槽, 按 em 号索引)
+ro:0x01597ea4	rodata_table	0x01597ea4	-	0x00000001	0x00000000	0	rodata	monster	sEnemy	[C]	怪物 137 槽主注册表 reg_pairs (em_id / variant 配对表)
+ro:0x0159f4dc	rodata_table	0x0159f4dc	-	0x00440241	0x00440241	0	rodata	monster	sEnemy	[C]	怪物 137 槽特性标志位表 reg_flags
+ro:0x0162b60c	rodata_table	0x0162b60c	-	0x05b00000	0x05b0093f	0	rodata	player	uShellPlw10	[C]	弓扩散矢 Lv1-5 水平扇面步进角表 u16[5]=[0,1456,2367,1456,1820] 及矢序号乘子
+ro:0x0162d9f0	rodata_table	0x0162d9f0	-	0x0000004d	0x01001007	0	rodata	quest_save	sUserInfo	[C]	猎人笔记大型怪物图鉴 123 槽静态条目表 notes_list
+ro:0x0162e7f8	rodata_table	0x0162e7f8	-	0x00000000	0x00000001	0	rodata	monster	sEnemy	[C]	怪物 137 槽列表图标编号表 reg_icon
+ro:0x01634418	rodata_table	0x01634418	-	0x0000002e	0x00000000	0	rodata	ui_hud	sUI	[C]	场地互动提示图标表 popicon_table (0x24 项 x 12 B {icon, color, flags})
+ro:0x01635354	rodata_table	0x01635354	-	0xffffffff	0x00000007	0	rodata	monster	cUIOQuestMapIcon	[C]	怪物小地图图标缩放分级表 reg_mapicon (89 槽)
+ro:0x01731e2c	rodata_table	0x01731e2c	-	0x01850f58	0x01850f58	0	vtable_dti	monster	sEnemy	[C]	怪物 137 槽 MtDTI 指针表 reg_dti (由 em_create 0x4ebcc 查表实例化)
+ro:0x01732050	rodata_table	0x01732050	-	0x01552c0f	0x01552c0f	0	vtable_dti	monster	sEnemy	[C]	怪物 137 槽 CRO 模块名字符串指针表 reg_cro
+ro:0x01732a68	rodata_table	0x01732a68	-	0x015982ec	0x015983b8	0	vtable_dti	monster	sEnemy	[C]	怪物 137 槽 0xCC B 文件清单指针表 reg_files
+ro:0x01732c8c	rodata_table	0x01732c8c	-	0x02800402	0x80028001	0	vtable_dti	monster	rEnemyCmd	[C]	EMC AI 脚本操作码字节长度表 (由 0x50ce0 查询)
+vt:0x017491bc+0xb0	vtable_slot	0x0174926c	0x002a680c	0x002a680c	0xe1a01000	0	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 44: 无敌帧判定 is_invulnerable(pl)
+vt:0x017491bc+0x168	vtable_slot	0x01749324	0x00268818	0x00268818	0xe30113c4	0	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 90: 查询当前狩猎风格枚举 0..5 (公会/强袭/空战/武士道/勇气/炼金)
+vt:0x017491bc+0x2f8	vtable_slot	0x017494b4	0x002ab670	0x002ab670	0xe92d47f0	0	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 190: 动作请求分发 do_action(pl, st, no, flags)
+vt:0x017491bc+0x324	vtable_slot	0x017494e0	0x00268ac0	0x00268ac0	0xe12fff1e	1	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 201: 基类主动作状态机空桩 (4B bx lr, 各武器子类覆写)
+vt:0x017491bc+0x374	vtable_slot	0x01749530	0x002ae510	0x002ae510	0xe92d4070	0	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 221: 设置玩家控制模式 set_mode(pl, mode) -> +0x1470
+vt:0x017491bc+0x378	vtable_slot	0x01749534	0x002ae580	0x002ae580	0xe3510001	0	vtable_dti	player	uPlayerQuest	[C]	uPlayerQuest slot 222: 换区许可检查 can_exit_area(pl, exitType)
+vt:0x01749a88+0x324	vtable_slot	0x01749dac	0x01160a04	0x01160a04	0xe92d4010	0	vtable_dti	player	uPlayerQuest00	[C]	uPlayerQuest00 (w00 大剑) slot 201: 武器主动作状态机分发器
+vt:0x0174a354+0x324	vtable_slot	0x0174a678	0x01169a7c	0x01169a7c	0xe92d4010	0	vtable_dti	player	uPlayerQuest01	[C]	uPlayerQuest01 (w01 单手剑) slot 201: 武器主动作状态机分发器
+vt:0x0174ac20+0x324	vtable_slot	0x0174af44	0x0116f718	0x0116f718	0xe92d4010	0	vtable_dti	player	uPlayerQuest02	[C]	uPlayerQuest02 (w02 大锤) slot 201: 武器主动作状态机分发器
+vt:0x0174b4f0+0x324	vtable_slot	0x0174b814	0x011776cc	0x011776cc	0xe92d4010	0	vtable_dti	player	uPlayerQuest03	[C]	uPlayerQuest03 (w03 长枪) slot 201: 武器主动作状态机分发器
+vt:0x0174bdc4+0x324	vtable_slot	0x0174c0e8	0x0117f3b8	0x0117f3b8	0xe92d4010	0	vtable_dti	player	uPlayerQuest04	[C]	uPlayerQuest04 (w04 重弩炮) slot 201: 武器主动作状态机分发器
+vt:0x0174c694+0x324	vtable_slot	0x0174c9b8	0x0118d334	0x0118d334	0xe92d4010	0	vtable_dti	player	uPlayerQuest06	[C]	uPlayerQuest06 (w06 轻弩炮) slot 201: 武器主动作状态机分发器
+vt:0x0174cf64+0xc4	vtable_slot	0x0174d028	0x002a1d8c	0x002a1d8c	0xea0a6112	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 49: LMT 动画层绑定入口
+vt:0x0174cf64+0xe0	vtable_slot	0x0174d044	0x0053b4e8	0x0053b4e8	0xe12fff1e	1	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 56: 相邻 4B bx lr 空桩 (禁原地覆写 8B 跳板)
+vt:0x0174cf64+0x22c	vtable_slot	0x0174d190	0x01199114	0x01199114	0xe92d4070	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 139: 武器状态与指令前置更新
+vt:0x0174cf64+0x2ec	vtable_slot	0x0174d250	0x01198bb4	0x01198bb4	0xe92d4070	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 187: 按风格 0..5 查表分支处理
+vt:0x0174cf64+0x324	vtable_slot	0x0174d288	0x011998b0	0x011998b0	0xe92d4010	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 201: 154 路主动作状态机分发器 (按 +0x250a 跳转)
+vt:0x0174cf64+0x4e8	vtable_slot	0x0174d44c	0x0119eef0	0x0119eef0	0xe92d4830	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 314: 练气衰减与刃气倒计时更新
+vt:0x0174cf64+0x804	vtable_slot	0x0174d768	0x0119ed68	0x0119ed68	0xe59f000c	0	vtable_dti	player	uPlayerQuest07	[C]	uPlayerQuest07 (w07 太刀) slot 513: 获取当前气刃等级 rank
+vt:0x0174d838+0x324	vtable_slot	0x0174db5c	0x011a08e0	0x011a08e0	0xe302150a	0	vtable_dti	player	uPlayerQuest08	[C]	uPlayerQuest08 (w08 斩击斧) slot 201: 武器主动作状态机分发器
+vt:0x0174e110+0x22c	vtable_slot	0x0174e33c	0x011aa60c	0x011aa60c	0xe92d48f0	0	vtable_dti	player	uPlayerQuest09	[C]	uPlayerQuest09 (w09 铳枪) slot 139: 铳枪派生指令构造器 (+0x1424)
+vt:0x0174e110+0x324	vtable_slot	0x0174e434	0x011aa8d0	0x011aa8d0	0xe302150a	0	vtable_dti	player	uPlayerQuest09	[C]	uPlayerQuest09 (w09 铳枪) slot 201: 武器主动作状态机分发器
+vt:0x0174e9e0+0x324	vtable_slot	0x0174ed04	0x011b2a98	0x011b2a98	0xe92d4010	0	vtable_dti	player	uPlayerQuest10	[C]	uPlayerQuest10 (w10 弓) slot 201: 武器主动作状态机分发器
+vt:0x0174f2b4+0x324	vtable_slot	0x0174f5d8	0x011bb0f8	0x011bb0f8	0xe92d4010	0	vtable_dti	player	uPlayerQuest11	[C]	uPlayerQuest11 (w11 双剑) slot 201: 武器主动作状态机分发器
+vt:0x0174fb80+0x324	vtable_slot	0x0174fea4	0x011c307c	0x011c307c	0xe302150a	0	vtable_dti	player	uPlayerQuest12	[C]	uPlayerQuest12 (w12 狩猎笛) slot 201: 武器主动作状态机分发器
+vt:0x01750450+0x94	vtable_slot	0x017504e4	0x0006bbd8	0x0006bbd8	0xe12fff1e	1	vtable_dti	player	uPlayerQuest13	[C]	uPlayerQuest13 (w13 操虫棍) slot 37: 命中怪物回调 (4B bx lr 桩, 须改虚表槽)
+vt:0x01750450+0x22c	vtable_slot	0x0175067c	0x011cbd88	0x011cbd88	0xe92d47f0	0	vtable_dti	player	uPlayerQuest13	[C]	uPlayerQuest13 (w13 操虫棍) slot 139: 操虫棍状态与猎虫前置更新
+vt:0x01750450+0x324	vtable_slot	0x01750774	0x011cca24	0x011cca24	0xe92d4010	0	vtable_dti	player	uPlayerQuest13	[C]	uPlayerQuest13 (w13 操虫棍) slot 201: 162 路主动作状态机分发器 (按 +0x250a 跳转)
+vt:0x01750d20+0x324	vtable_slot	0x01751044	0x011d5c50	0x011d5c50	0xe92d4010	0	vtable_dti	player	uPlayerQuest14	[C]	uPlayerQuest14 (w14 盾斧) slot 201: 武器主动作状态机分发器
+vt:0x017515ec+0x168	vtable_slot	0x01751754	0x002b6bac	0x002b6bac	0xe3a00000	0	vtable_dti	player	uPlayerQuest15	[C]	uPlayerQuest15 (w15 猎猫) slot 90: 恒返回 0 (猎猫无狩猎风格)
+vt:0x017515ec+0x324	vtable_slot	0x01751910	0x011e8004	0x011e8004	0xe92d4010	0	vtable_dti	player	uPlayerQuest15	[C]	uPlayerQuest15 (w15 猎猫) slot 201: 猎猫主动作状态机分发器
+vt:0x01752088+0x28	vtable_slot	0x017520b0	0x003077f0	0x003077f0	0xe92d48f0	0	vtable_dti	player	uPlWeapon	[C]	uPlWeapon slot 10: 武器/刀鞘实体帧更新与挂点定位外层
+vt:0x01790c84+0x60	vtable_slot	0x01790ce4	0x00ab7f2c	0x00ab7f2c	0xe92d4bf0	0	vtable_dti	effect	uEffectPoly	[C]	动态多边形特效单元 slot 24: 刀光弧线/残影动态顶点更新
+vt:0x0179acf8+0x12c	vtable_slot	0x0179ae24	0x00070028	0x00070028	0xe92d41f0	0	vtable_dti	monster	uEm001_00	[C]	uEm001_00 (雌火龙) slot 75: 怪物 PSL 动作特效发布入口
+vt:0x0179acf8+0x1f4	vtable_slot	0x0179aeec	0x00cf1550	0x00cf1550	0xe30713e0	0	vtable_dti	monster	uEm001_00	[C]	uEm001_00 (雌火龙) slot 125: 怪物主动作状态机分发器 (读 +0x73e0)
+vt:0x0179acf8+0x3c4	vtable_slot	0x0179b0bc	0x000c0960	0x000c0960	0xe92d4010	0	vtable_dti	monster	uEm001_00	[C]	uEm001_00 (雌火龙) slot 241: 小地图图标可见性/潜地判定
+vt:0x0179acf8+0x3dc	vtable_slot	0x0179b0d4	0x00075224	0x00075224	0xe92d4010	0	vtable_dti	monster	uEm001_00	[C]	uEm001_00 (雌火龙) slot 247: 怪物动作结束处理 (由 thunk 0xca10c 转发)
+vt:0x0179acf8+0x3f4	vtable_slot	0x0179b0ec	0x0007ff90	0x0007ff90	0xe30713e0	0	vtable_dti	monster	uEm001_00	[C]	uEm001_00 (雌火龙) slot 253: 存活/AI 思考与受击门控基类实现
+plt:0x013efddc	plt_stub	0x013efddc	-	0xe28fc604	0xe28cca48	0	plt_sdk	system_input	libm	[C]	PLT 导入桩: sqrtf (.dynsym 实证)
+plt:0x013efde8	plt_stub	0x013efde8	-	0xe28fc604	0xe28cca48	0	plt_sdk	system_input	libm	[C]	PLT 导入桩: sinf (.dynsym 实证)
+plt:0x013efdf4	plt_stub	0x013efdf4	-	0xe28fc604	0xe28cca48	0	plt_sdk	system_input	libm	[C]	PLT 导入桩: cosf (.dynsym 实证)
+plt:0x013f0448	plt_stub	0x013f0448	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::fs	[C]	PLT 导入桩: nn::fs::ReadFile (.dynsym 实证)
+plt:0x013f0454	plt_stub	0x013f0454	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::fs	[C]	PLT 导入桩: nn::fs::WriteFile (.dynsym 实证)
+plt:0x013f046c	plt_stub	0x013f046c	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::fs	[C]	PLT 导入桩: nn::fs::CloseFile (.dynsym 实证)
+plt:0x013f04b4	plt_stub	0x013f04b4	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::fs	[C]	PLT 导入桩: nn::fs::OpenFile (.dynsym 实证)
+plt:0x013f0508	plt_stub	0x013f0508	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::Socket(int, int, int) (.dynsym 实证)
+plt:0x013f0538	plt_stub	0x013f0538	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::Close(int) (.dynsym 实证)
+plt:0x013f0568	plt_stub	0x013f0568	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::Poll(pollfd*, ulong, int) (.dynsym 实证)
+plt:0x013f0574	plt_stub	0x013f0574	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::Bind(int, sockaddr const*, uint) (.dynsym 实证)
+plt:0x013f0598	plt_stub	0x013f0598	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::RecvFrom(int, void*, uint, int, sockaddr*, uint*) (.dynsym 实证)
+plt:0x013f05b0	plt_stub	0x013f05b0	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::socket	[C]	PLT 导入桩: nn::socket::SendTo(int, void const*, uint, int, sockaddr const*, uint) (.dynsym 实证)
+plt:0x013f0af0	plt_stub	0x013f0af0	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::hid	[C]	PLT 导入桩: nn::hid::GetNpadState(NpadFullKeyState*, uint const&) (.dynsym 实证)
+plt:0x013f0afc	plt_stub	0x013f0afc	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::hid	[C]	PLT 导入桩: nn::hid::GetNpadState(NpadJoyDualState*, uint const&) (.dynsym 实证)
+plt:0x013f0b20	plt_stub	0x013f0b20	-	0xe28fc604	0xe28cca47	0	plt_sdk	system_input	nn::hid	[C]	PLT 导入桩: nn::hid::GetNpadState(NpadHandheldState*, uint const&) (.dynsym 实证)
+plt:0x013f1798	plt_stub	0x013f1798	-	0xe28fc604	0xe28cca47	0	plt_sdk	network	nn::ldn	[C]	PLT 导入桩: nn::ldn::GetState() (.dynsym 实证)
+plt:0x013f1c3c	plt_stub	0x013f1c3c	-	0xe28fc604	0xe28cca46	0	plt_sdk	network	nnsocket	[C]	PLT 导入桩: nnsocketClose C 封装符号 (.dynsym 实证)
+plt:0x013f1c48	plt_stub	0x013f1c48	-	0xe28fc604	0xe28cca46	0	plt_sdk	network	nnsocket	[C]	PLT 导入桩: nnsocketSocket C 封装符号 (.dynsym 实证)
+plt:0x013f1c78	plt_stub	0x013f1c78	-	0xe28fc604	0xe28cca46	0	plt_sdk	network	nnsocket	[C]	PLT 导入桩: nnsocketBind C 封装符号 (.dynsym 实证)
+fn:0x0004ebcc	func	0x0004ebcc	-	0xe92d47f0	0xe24dd010	0	text_game	monster	sEnemy	[C]	怪物实例工厂 em_create(id, serial, spawnData, r3), 查 reg_dti 实例化
+fn:0x0004f078	func	0x0004f078	-	0xe92d41f0	0xe24dd010	0	text_game	monster	uEm001_00	[C]	怪物物种 DTI 批量注册器 (含 uEm001_00 / uEm007_00 / uEm013_00 等)
+fn:0x00050b64	func	0x00050b64	-	0xe92d4800	0xe59f2060	0	text_game	monster	sEnemy	[C]	怪物 ID -> 137 槽注册表索引转换 em_id_to_index(emId), 遍历 reg_pairs
+fn:0x00050ce0	func	0x00050ce0	-	0xe1a01000	0xe3a000ff	0	text_game	monster	rEnemyCmd	[C]	EMC AI 脚本操作码指令长度查询 (查 0x01732c8c)
+fn:0x00051074	func	0x00051074	-	0xe92d4830	0xe24dd010	0	text_game	monster	rBodyData	[C]	rBodyData (BDD 受击体/推挤体资源, 112 B) DTI 注册器
+fn:0x000523bc	func	0x000523bc	-	0xe92d4830	0xe24dd010	0	text_game	monster	rEnemyCmd	[C]	rEnemyCmd (EMC AI 脚本资源, 192 B) DTI 注册器
+fn:0x000531d4	func	0x000531d4	-	0xe92d47f0	0xe24dde33	0	text_game	monster	rEnemyDtBase	[C]	rEnemyDtBase (DTB 怪物基础参数与异常耐性位图) 加载序列化入口
+fn:0x00054d00	func	0x00054d00	-	0xe92d4800	0xe24dd010	0	text_game	monster	rEnemyDtBase	[C]	rEnemyDtBase (208 B) DTI 注册器
+fn:0x00057068	func	0x00057068	-	0xe92d47f0	0xe24dde36	0	text_game	monster	rEnemyDtTune	[C]	rEnemyDtTune (DTT 肉质/失衡/怒气/捕获调优表) 主加载器
+fn:0x00057740	func	0x00057740	-	0xe92d4ff0	0xe24dd054	0	text_game	monster	rEnemyDtTune	[B]	rEnemyDtTune 肉质表读取子函数 (+0x70/+0x74 双 8x10 B 肉质表)
+fn:0x00058894	func	0x00058894	-	0xe92d4800	0xe24dd010	0	text_game	monster	rEnemyDtTune	[C]	rEnemyDtTune (296 B) DTI 注册器
+fn:0x000596c0	func	0x000596c0	-	0xe92d4800	0xe24dd010	0	text_game	monster	rHitDataEnemy	[C]	rHitDataEnemy (HDE 怪物攻击行表, 112 B) DTI 注册器
+fn:0x00059fc0	func	0x00059fc0	-	0xe92d4830	0xe24dd010	0	text_game	monster	rMonsterPartsManager	[C]	rMonsterPartsManager (怪物部位显隐 XFS 资源, 120 B) DTI 注册器
+fn:0x0005c9ac	func	0x0005c9ac	-	0xe92d4830	0xe24dd010	0	text_game	monster	sEnemy	[C]	sEnemy (10,880 B) DTI 注册器
+fn:0x0005ceb4	func	0x0005ceb4	-	0xe1a02000	0xe3a00000	0	text_game	monster	sEnemy	[C]	sEnemy::getEnemy(mgr, idx) 返回 [mgr + 0x1c + 4*idx] (idx 0..9)
+fn:0x00068a70	func	0x00068a70	-	0xe92d48f0	0xe24dd008	0	text_game	monster	sEnemyQuest	[C]	任务怪物预加载入口 quest_prep(quest, emId)
+fn:0x0006f87c	func	0x0006f87c	-	0xe92d4010	0xed2d8b02	0	text_game	monster	uFestaEnemy	[B]	启动怪物讨伐/捕获演出特写镜头 start_monster_camera (读 +0xb5f7)
+fn:0x00070ffc	func	0x00070ffc	-	0xe1a02000	0xe3510ffa	0	text_game	monster	uEnemyBase	[C]	怪物 HDE 攻击行查找器 (rowId >= 1000 按 rowId - 1000 索引)
+fn:0x00071078	func	0x00071078	-	0xe30715ec	0xe7900001	0	text_game	monster	uEnemyBase	[C]	怪物 dttune 数据块访问器: 返回 [mon + 0x75ec] + 0x64
+fn:0x000710b0	func	0x000710b0	-	0xe30715cc	0xe7900001	0	text_game	monster	uEnemyBase	[C]	怪物骨骼受击体表访问器 (读 +0x75cc/+0x75d0 44 B BDD 记录)
+fn:0x000711f8	func	0x000711f8	-	0xe30725ec	0xe0811101	0	text_game	monster	uEnemyBase	[C]	怪物部位失衡/断尾参数记录访问器 (返回 dttune 10 B 记录 k)
+fn:0x00071558	func	0x00071558	-	0xe92d41f0	0xe24dd010	0	text_game	monster	uEnemyBase	[C]	uEnemyBase (46,912 B) DTI 注册器
+fn:0x00075224	func	0x00075224	-	0xe92d4010	0xe24dd008	0	text_game	monster	uFestaEnemy	[C]	怪物动作结束处理函数 (虚表 slot 247 目标)
+fn:0x00076154	func	0x00076154	-	0xe92d4ff0	0xe24dd014	0	text_game	monster	uFestaEnemy	[B]	怪物 AI 常规动作选择分发总控 select_monster_action (group < 10)
+fn:0x00076a58	func	0x00076a58	-	0xe92d48f0	0xe24dd008	0	text_game	monster	uFestaEnemy	[B]	怪物切换动作封装 set_action(mon, group, no) (跳过 group 11 死亡态)
+fn:0x0007dc2c	func	0x0007dc2c	-	0xe92d4ff0	0xe24dd004	0	text_game	monster	uEnemyBase	[B]	开启怪物攻击判定槽 attack_start(mon, slot, hdeId, flags)
+fn:0x0007e048	func	0x0007e048	-	0xe3012428	0xe3a030b8	0	text_game	monster	uEnemyBase	[B]	关闭怪物攻击判定槽 attack_stop(mon, slot) (步长 0xb8)
+fn:0x0007e0cc	func	0x0007e0cc	-	0xe92d4010	0xe3011404	0	text_game	monster	uEnemyBase	[B]	怪物攻击槽禁用门控 (判 +0x1404 bit0 / +0xb7d1 / vt[253])
+fn:0x0007e11c	func	0x0007e11c	-	0xe92d4830	0xe1a05000	0	text_game	monster	uEnemyBase	[C]	死亡/尸体阶段关闭受击判定体 suppress_hurt_shapes (由 0x16abac/0x16c0c0 调用)
+fn:0x0007ff90	func	0x0007ff90	-	0xe30713e0	0xe7d01001	0	text_game	monster	uFestaEnemy	[C]	虚表 slot 253 基类存活与思考门控 (读 +0x73e0 动作组)
+fn:0x000816d0	func	0x000816d0	-	0xe3011428	0xe7900001	0	text_game	monster	uEnemyBase	[B]	怪物疲劳状态判定 is_tired(mon) (读 status+0x505)
+fn:0x00081a14	func	0x00081a14	-	0xe92d48f0	0xe1a06001	0	text_game	monster	uEnemyBase	[C]	怪物可受击门控 can_receive_hit (读 status+0x5ac 拒收命中锁)
+fn:0x00081b2c	func	0x00081b2c	-	0xe92d4010	0xe1a04000	0	text_game	monster	uEnemyBase	[B]	怪物可捕获血量判定 is_capturable(mon) (比对 status+0x370/0x374)
+fn:0x00082f80	func	0x00082f80	-	0xe92d4ff0	0xe28db01c	0	text_game	monster	uFestaEnemy	[C]	怪物 EMC AI 字节码解释器主入口 (读 [mon+0x2588], 256 路分派)
+fn:0x0008e144	func	0x0008e144	-	0xe92d4ff0	0xe28db01c	0	text_game	monster	uFestaEnemy	[C]	怪物 EMC 条件块匹配器
+fn:0x00097ddc	func	0x00097ddc	-	0xe92d4ff0	0xe24dd004	0	text_game	monster	uFestaEnemy	[C]	怪物每帧受击结算主函数 (0x98b04 扣减 status+0x370 HP 并结算硬直/异常)
+fn:0x00099d14	func	0x00099d14	-	0xe3012428	0xe7900002	0	text_game	monster	uFestaEnemy	[C]	怪物异常状态免疫位检查 (测试 status+0x3a8 位掩码, 如 bit4 闪光)
+fn:0x00099f98	func	0x00099f98	-	0xe92d4ff0	0xe24dd02c	0	text_game	monster	uFestaEnemy	[B]	怪物部位破坏评估 (读 [mon+0x75f0] 规则写 status+0x5cbe 破坏位图)
+fn:0x0009a828	func	0x0009a828	-	0xe92d48f0	0xe24dd008	0	text_game	monster	uFestaEnemy	[B]	怪物受击硬直反应分派器 (读/写 status+0x3ae 待处理硬直类型)
+fn:0x0009d6f8	func	0x0009d6f8	-	0xe92d4bf0	0xed2d8b02	0	text_game	monster	uFestaEnemy	[C]	怪对怪伤害注册回调 (读 +0x1428 -> +0x388, 调 0x81c6c)
+fn:0x0009e5e4	func	0x0009e5e4	-	0xe92d4830	0xe1a04000	0	text_game	monster	uFestaEnemy	[B]	强制施加怪物硬直反应 force_reaction
+fn:0x000a1b44	func	0x000a1b44	-	0xe92d48f0	0xed2d8b02	0	text_game	monster	uFestaEnemy	[B]	怪物闪光致盲处理 (写 status+0x59c 倒计时与 +0x5a1 递减次数)
+fn:0x000a2388	func	0x000a2388	-	0xe92d4bf0	0xe1a06001	0	text_game	monster	uFestaEnemy	[C]	怪物中毒积蓄更新 (status+0x5c94/+0x5ca0, 激活位 0x02)
+fn:0x000a27c8	func	0x000a27c8	-	0xe92d4bf0	0xe1a06001	0	text_game	monster	uFestaEnemy	[C]	怪物睡眠积蓄更新 (status+0x5c98/+0x5c96, 激活位 0x01)
+fn:0x000a2b10	func	0x000a2b10	-	0xe92d4bf0	0xe1a06001	0	text_game	monster	uFestaEnemy	[C]	怪物麻痹积蓄更新 (status+0x5cae/+0x5cac, 激活位 0x04)
+fn:0x000a2e18	func	0x000a2e18	-	0xe92d4bf0	0xe1a06001	0	text_game	monster	uFestaEnemy	[C]	怪物眩晕/气绝积蓄更新 (status+0x5d76/+0x5d78, 激活位 0x10)
+fn:0x000aab9c	func	0x000aab9c	-	0xe92d4070	0xe24dd010	0	text_game	monster	uFestaEnemy	[B]	怪物爆破积蓄更新 (status+0x5daa/+0x5da8)
+fn:0x000afc08	func	0x000afc08	-	0xe92d41f0	0xe24dd010	0	text_game	monster	uEnemy	[C]	uEnemy (51,840 B) DTI 注册器
+fn:0x000afda4	func	0x000afda4	-	0xe92d48f0	0xed2d8b06	0	text_game	monster	uEnemy	[B]	怪物动作播放核心 motion_core(mon, mot, flags, blend, start)
+fn:0x000aff40	func	0x000aff40	-	0xe3a02000	0xeaffff96	0	text_game	monster	uEnemy	[C]	怪物动作播放封装 play_motion (flags=0 尾跳 0xafda4)
+fn:0x000bb7a0	func	0x000bb7a0	-	0xe3013428	0xe7b03003	0	text_game	monster	uFestaEnemy	[C]	怪物仇恨值累加 add_hate (status+0x264[4], 原生上限 40,000)
+fn:0x000bbf98	func	0x000bbf98	-	0xe92d4ff0	0xe24dd004	0	text_game	monster	uFestaEnemy	[C]	怪物仇恨值帧衰减更新 update_hate
+fn:0x000bcfc0	func	0x000bcfc0	-	0xe92d41f0	0xe1a05001	0	text_game	monster	uFestaEnemy	[B]	怪物怒气积蓄累加 add_rage (status+0x51a 对比 dttune+0x78)
+fn:0x000bd184	func	0x000bd184	-	0xe92d4070	0xe1a04000	0	text_game	monster	uFestaEnemy	[B]	怪物进入疲劳态 start_tired (设置 status+0x505/+0x50c)
+fn:0x000bd260	func	0x000bd260	-	0xe92d41f0	0xe1a04000	0	text_game	monster	uFestaEnemy	[B]	怪物耐力增减 add_stamina(mon, delta, cap) (status+0x506/+0x508)
+fn:0x000bee80	func	0x000bee80	-	0xe92d4010	0xebfec87b	0	text_game	monster	uFestaEnemy	[B]	查询当前难度捕获血量百分比表 (dttune+0x50)
+fn:0x000c0960	func	0x000c0960	-	0xe92d4010	0xe1a04000	0	text_game	monster	uFestaEnemy	[B]	怪物地图标记可见性虚函数 (slot 241, 潜地时返回非 1)
+fn:0x000c5b14	func	0x000c5b14	-	0xe92d4ff0	0xe24dd004	0	text_game	monster	uFestaEnemy	[C]	怪物索敌目标选择 select_target (读 status+0x230..0x235)
+fn:0x000c6e14	func	0x000c6e14	-	0xe92d4ff0	0xe24dd01c	0	text_game	monster	uFestaEnemy	[C]	怪物当前索敌目标更新 update_target
+fn:0x000ca10c	func	0x000ca10c	-	0xe5901000	0xe59113dc	0	text_game	monster	uFestaEnemy	[C]	虚表 slot 247 (+0x3dc) 动作结束尾跳封装 thunk
+fn:0x000caec0	func	0x000caec0	-	0xe92d41f0	0xe24dd010	0	text_game	monster	uFestaEnemy	[C]	uFestaEnemy (51,904 B) DTI 注册器
+fn:0x0043c008	func	0x0043c008	-	0xe92d41f0	0xe24dd010	0	text_game	monster	uShellEnemy	[C]	uShellEnemy (怪物弹壳基类, 5,584 B) DTI 注册器
+fn:0x0048b750	func	0x0048b750	-	0xe92d4070	0xe24dd010	0	text_game	monster	rShell	[C]	rShell (弹壳 XFS 配置资源, 232 B) DTI 注册器
+fn:0x0048c388	func	0x0048c388	-	0xe92d4010	0xe1a0e000	0	text_game	monster	sShell	[B]	向 sShell 注册弹壳宿主并获取 [sShell+0x1c+4*type] rShell
+fn:0x0048c4f0	func	0x0048c4f0	-	0xe92d41f0	0xe24dd008	0	text_game	monster	sShell	[B]	向 sShell 投递构造消息生成怪物/玩家弹壳实体
+fn:0x0048d730	func	0x0048d730	-	0xe92d4830	0xe24dd010	0	text_game	monster	sShell	[C]	sShell (30,108 B) DTI 注册器
+fn:0x00cf1550	func	0x00cf1550	-	0xe30713e0	0xe7d01001	0	text_mtf	monster	uEm001_00	[C]	uEm001_00 (雌火龙) 动作组状态机分发器 (slot 125, 读 +0x73e0)
+fn:0x0006bbd8	func	0x0006bbd8	-	0xe12fff1e	0xe3011053	1	text_game	player	uPlayerQuest13	[C]	uPlayerQuest13 slot 37 命中怪物回调 (4B bx lr 空桩, 须覆写虚表槽)
+fn:0x000e0da0	func	0x000e0da0	-	0xe5900188	0xe3500000	0	text_game	player	cAcPlayerEquip	[C]	激活技能位图检查 (读 [[pl+0x13c4]+4+392] + 988 + 4*(id>>5))
+fn:0x000e79c8	func	0x000e79c8	-	0xe1a02000	0xe3a00000	0	text_game	player	cAcPlayerEquip	[C]	读取装备侧狩技 ID: *(u16*)(equip + 0x240 + slot*2) (slot 0..2)
+fn:0x000e7a6c	func	0x000e7a6c	-	0xe1a02000	0xe3a00000	0	text_game	player	cAcPlayerEquip	[C]	查询装备侧 SP 狩技标记: (*(u16*)(equip + 0x246) >> slot) & 1
+fn:0x000f4724	func	0x000f4724	-	0xe92d4830	0xe1a04001	0	text_game	player	sEquip	[B]	武器斩味条表查询 (原生 256 行上限)
+fn:0x00140134	func	0x00140134	-	0xe92d4ff0	0xe24dd054	0	text_game	player	sEquip	[C]	sEquip (604 B) DTI 注册器
+fn:0x0016a59c	func	0x0016a59c	-	0xe92d4800	0xe24dd010	0	text_game	player	rHitSize	[C]	rHitSize (HTS 球/胶囊碰撞形状资源, 112 B) DTI 注册器
+fn:0x0016bb38	func	0x0016bb38	-	0xe92d4ff0	0xe28db01c	0	text_game	player	sMhCollision	[C]	怪物攻击对玩家受击体碰撞检测 (写入 pl+0x31e0 受击包)
+fn:0x0016c0c0	func	0x0016c0c0	-	0xe92d4ff0	0xe28db01c	0	text_game	player	sMhCollision	[C]	玩家攻击对怪物受击体碰撞查询 (调用 0x7e11c)
+fn:0x0016dddc	func	0x0016dddc	-	0xe92d4800	0xe1a0b00d	0	text_game	player	sMhCollision	[B]	攻击胶囊体世界坐标变换 shape_world
+fn:0x00170968	func	0x00170968	-	0xe92d41f0	0xe24dd010	0	text_game	player	sMhCollision	[C]	玩家命中怪物伤害计算与结算管线入口
+fn:0x001722c0	func	0x001722c0	-	0xe92d4bf0	0xed2d8b04	0	text_game	player	sMhCollision	[C]	玩家攻击命中后回调 (在 0x1723f4 调用 0x2a2720 积攒狩技槽)
+fn:0x0017260c	func	0x0017260c	-	0xe92d4ff0	0xe24dd0e4	0	text_game	player	sMhCollision	[C]	更新全场怪物攻击世界空间胶囊/球体链表 (mgr+0x2020)
+fn:0x00172bf0	func	0x00172bf0	-	0xe92d4ff0	0xe24dd004	0	text_game	player	sMhCollision	[C]	怪物攻击命中总入口 (0x172c1c 校验 attack+0x6d == 2)
+fn:0x00175ff4	func	0x00175ff4	-	0xe92d4ff0	0xe24dd004	0	text_game	player	sMhCollision	[C]	玩家受击异常状态写入 (读 HDE 64-bit 异常位图至 pl+0x324a 等)
+fn:0x0017885c	func	0x0017885c	-	0xe92d41f0	0xed2d8b02	0	text_game	player	sMhCollision	[B]	玩家攻击伤害倍率叠加计算
+fn:0x00268818	func	0x00268818	-	0xe30113c4	0xe7900001	0	text_game	player	uPlayerQuest	[C]	虚表 slot 90 狩猎风格查询实现 (从 +0x13c4 装备块返回 0..5)
+fn:0x00268ac0	func	0x00268ac0	-	0xe12fff1e	0xe12fff1e	1	text_game	player	uPlayerQuest	[C]	uPlayerQuest 基类 slot 201 动作状态机 4B bx lr 空桩
+fn:0x00270ddc	func	0x00270ddc	-	0xe92d4800	0xe24dd010	0	text_game	player	rHitDataPlayer	[C]	rHitDataPlayer (HDP 玩家动作值表, 112 B) DTI 注册器
+fn:0x00271e38	func	0x00271e38	-	0xe92d4800	0xe24dd010	0	text_game	player	rPlayerManyAttacks	[C]	rPlayerManyAttacks (PMA 多段攻击帧表, 112 B) DTI 注册器
+fn:0x002758a4	func	0x002758a4	-	0xe92d48f0	0xe1a05001	0	text_game	player	sPlayer	[B]	创建本地任务猎人入口 make_quest_hunter(sPlayer, kind)
+fn:0x00275a68	func	0x00275a68	-	0xe92d47f0	0xe1a07002	0	text_game	player	sPlayer	[B]	任务猎人武器子类工厂 hunter_factory(sPlayer, idx, kind, equipInfo)
+fn:0x00276278	func	0x00276278	-	0xe92d4010	0xe1a04000	0	text_game	player	sPlayer	[C]	获取本地主控玩家指针 get_local_player(sPlayer) -> [sPlayer+0x1c+4*localIdx]
+fn:0x0027697c	func	0x0027697c	-	0xe92d47f0	0xe24ddf5a	0	text_game	player	sPlayer	[B]	任务/大厅内换装与跨武器类重建猎人 swap_hunter_equip(sPlayer, pl, info)
+fn:0x00279508	func	0x00279508	-	0xe92d4830	0xe24dd010	0	text_game	player	sPlayer	[C]	sPlayer (40,224 B) DTI 注册器
+fn:0x0027bcd0	func	0x0027bcd0	-	0xe30113cc	0xe7900001	0	text_game	player	uPlayerBase	[C]	判断是否本地控制玩家 is_local(pl) (检测 +0x13cc)
+fn:0x0027ca28	func	0x0027ca28	-	0xe92d4bf0	0xe24dd008	0	text_game	player	uPlayerBase	[C]	玩家战斗输入与按键采样处理
+fn:0x0027e608	func	0x0027e608	-	0xe0800081	0xe3011410	0	text_game	player	uPlayerBase	[C]	左摇杆推幅分级查询 (读 +0x1410: 0 静止 / 1 走 / 2 跑)
+fn:0x0027f678	func	0x0027f678	-	0xe92d4010	0xe1a04000	0	text_game	player	uPlayerBase	[C]	将左摇杆与相机朝向合成为目标偏航角写入 pl+0x14a0
+fn:0x00280984	func	0x00280984	-	0xe92d48f0	0xe1a07000	0	text_game	player	uPlayerBase	[C]	逐帧求值 LMT +0x34 四通道事件位掩码写入 pl+0x14dc..+0x14e8
+fn:0x00281998	func	0x00281998	-	0xe92d4830	0xed2d8b04	0	text_game	player	uPlayerBase	[B]	玩家动作直接播放入口 set_motion(pl, motId, blend, start)
+fn:0x00282c4c	func	0x00282c4c	-	0xe92d41f0	0xe24dd010	0	text_game	player	uPlayerBase	[C]	uPlayerBase (9,968 B) DTI 注册器
+fn:0x002831e0	func	0x002831e0	-	0xe92d4800	0xe3a0cc25	0	text_game	player	uPlayerBase	[C]	玩家动作状态切换 set_action(pl, actSt, actNo, param) -> 调 vt+0x2f8
+fn:0x00285f1c	func	0x00285f1c	-	0xe30214ec	0xe7900001	0	text_game	player	uPlayerBase	[C]	获取主武器动作库指针 [pl + 0x24ec] (wNN rMotionList*)
+fn:0x00285f68	func	0x00285f68	-	0xe30214f0	0xe7900001	0	text_game	player	uPlayerBase	[C]	获取狩技动作库指针 [pl + 0x24f0] (wNN_sa rMotionList*)
+fn:0x002864c4	func	0x002864c4	-	0xe30123c4	0xe7900002	0	text_game	player	uPlayerBase	[C]	玩家主动技能检测 thunk has_skill(pl, skillId) -> 0xe0da0 (978 静态调用点)
+fn:0x002875c0	func	0x002875c0	-	0xe92d48f0	0xe24dd008	0	text_game	player	uPlayerBase	[C]	猎人 9 槽子动作对象分派器 dispatch_bank_motion(pl, bankIdx, motId)
+fn:0x002878a0	func	0x002878a0	-	0xe92d4ff0	0xe24dd004	0	text_game	player	uPlayerBase	[C]	加载并初始化玩家 3 槽狩技参数对象指针 (+0x24f4..+0x24fc)
+fn:0x00288248	func	0x00288248	-	0xe92d4ff0	0xe24dd004	0	text_game	player	uPlayerBase	[C]	初始化玩家 9 槽动作子对象数组 [+0x2384..+0x23a4]
+fn:0x0028857c	func	0x0028857c	-	0xe3510006	0xc3a02000	0	text_game	player	uPlayerBase	[C]	读取玩家动作子对象槽 get_motion_bank(pl, bankIdx 0..8)
+fn:0x002899fc	func	0x002899fc	-	0xe92d4070	0xe1a05001	0	text_game	player	uPlayerBase	[C]	切换子对象/装备外观或请求部件归档 (+0x2644 槽)
+fn:0x00289ae0	func	0x00289ae0	-	0xe92d4010	0xe1a04000	0	text_game	player	uPlayerBase	[B]	将已加载完成的装备部件归档应用到猎人模型
+fn:0x0028d1f0	func	0x0028d1f0	-	0xe92d4bf0	0xe1a04000	0	text_game	player	uPlayerLobby	[B]	村庄/集会所大厅角色化身每帧更新
+fn:0x002990bc	func	0x002990bc	-	0xe92d4ff0	0xe24dd04c	0	text_game	player	uPlayerQuest	[C]	任务玩家基类构造函数 uPlayerQuest::ctor (初始化狩技/斩味等字段)
+fn:0x0029b514	func	0x0029b514	-	0xe92d4830	0xe1a04000	0	text_game	player	uPlayerQuest	[C]	加载主动作库 wNN (+0x24ec) 与狩技动作库 wNN_sa (+0x24f0)
+fn:0x0029cdfc	func	0x0029cdfc	-	0xe92d48f0	0xe1a04001	0	text_game	player	uPlayerQuest	[C]	计算当前斩味颜色等级与色段分布 (写 +0x13f0)
+fn:0x002a1d8c	func	0x002a1d8c	-	0xea0a6112	0xe92d4070	0	text_game	player	uPlayerQuest	[C]	LMT 动画层绑定虚函数实现 (vt+0xc4)
+fn:0x002a26c8	func	0x002a26c8	-	0xe92d4010	0xe1a04000	0	text_game	player	uPlayerQuest	[C]	狩技满槽与武器适配可释放判定 is_hunter_art_ready(pl, slot 0..2)
+fn:0x002a2720	func	0x002a2720	-	0xe92d47f0	0xed2d8b04	0	text_game	player	uPlayerQuest	[C]	狩技三槽能量累加与 SP 满槽通知 add_hunter_art_gauge(pl, amount) (+0x2758..+0x2762)
+fn:0x002a309c	func	0x002a309c	-	0xe92d4070	0xe1a04000	0	text_game	player	uPlayerQuest	[B]	太刀练气槽增减入口 (+0x2780)
+fn:0x002a33a8	func	0x002a33a8	-	0xe92d4830	0xe1a05001	0	text_game	player	uPlayerQuest	[B]	勇气风格勇气槽增减入口 (+0x2790)
+fn:0x002a680c	func	0x002a680c	-	0xe1a01000	0xe302074a	0	text_game	player	uPlayerQuest	[C]	玩家无敌帧/受击免疫查询 (vt+0xb0, 检查 +0x2b40 等)
+fn:0x002a79cc	func	0x002a79cc	-	0xe92d4ff0	0xe24dd014	0	text_game	player	uPlayerQuest	[C]	任务猎人核心每帧更新主入口 uPlayerQuest::update
+fn:0x002a8b34	func	0x002a8b34	-	0xe92d4830	0xe1a04000	0	text_game	player	uPlayerQuest	[C]	狩技三槽触发输入检测 (检查输入 64/65/66, 写入 +0x2754)
+fn:0x002ab670	func	0x002ab670	-	0xe92d47f0	0xe24dd018	0	text_game	player	uPlayerQuest	[C]	玩家动作请求分发入口 do_action (vt+0x2f8, 触发时调 0x2ac4bc)
+fn:0x002ac4bc	func	0x002ac4bc	-	0xe92d4bf0	0xe28db018	0	text_game	player	uPlayerQuest	[C]	狩技释放扣槽清零 consume_hunter_art_gauge (清零 +0x2758[slot], 复位 +0x2754=3)
+fn:0x002ad288	func	0x002ad288	-	0xe92d48f0	0xe1a06002	0	text_game	player	uPlayerQuest	[C]	修改玩家当前斩味值 (+0x2774 钳位至 +0x2778)
+fn:0x002ae510	func	0x002ae510	-	0xe92d4070	0xe1a04000	0	text_game	player	uPlayerQuest	[B]	设置玩家控制模式 set_mode(pl, mode) (vt+0x374 -> +0x1470)
+fn:0x002ae580	func	0x002ae580	-	0xe3510001	0x13a00001	0	text_game	player	uPlayerQuest	[C]	换区许可检查 can_exit_area(pl, exitType) (vt+0x378)
+fn:0x002b31ec	func	0x002b31ec	-	0xe92d41f0	0xe24dd010	0	text_game	player	uPlayerQuest	[C]	uPlayerQuest (13,104 B) DTI 注册器
+fn:0x002b7240	func	0x002b7240	-	0xe92d41f0	0xe24dd010	0	text_game	player	uPlayerQuest	[C]	开启近战攻击判定槽 open_hit_slot(pl, slot, hdpRow, atkType) (+0x3020)
+fn:0x002d6634	func	0x002d6634	-	0xe92d4830	0xe24dd008	0	text_game	player	uPlayerQuest	[B]	磨刀动作帧更新 sharpen_tick (配合 +0x500 跨越磨刀关键帧)
+fn:0x002e7aa0	func	0x002e7aa0	-	0xe92d4ff0	0xe28db01c	0	text_game	player	uPlayerQuest	[B]	玩家移动世界墙体/地形碰撞扫掠 sweep_collision
+fn:0x002e846c	func	0x002e846c	-	0xe92d4df0	0xe28db018	0	text_game	player	uPlayerQuest	[B]	玩家空中/地面贴地高度物理更新 update_floor
+fn:0x002e9b7c	func	0x002e9b7c	-	0xe92d48f0	0xe1a05002	0	text_game	player	uPlayerQuest	[C]	玩家动作分流切换 switch_motion (1000..1999 走 wNN, >=2000 走 wNN_sa)
+fn:0x002e9d54	func	0x002e9d54	-	0xe92d4ff0	0xe28db01c	0	text_game	player	uPlayerQuest	[C]	玩家派生与狩技命令表解释执行器 exec_command
+fn:0x002ee508	func	0x002ee508	-	0xe92d4ff0	0xe28db01c	0	text_game	player	uPlayerQuest	[C]	玩家受击/霸体/震动/无敌帧总控执行器 on_damage
+fn:0x002f0c9c	func	0x002f0c9c	-	0xe92d47f0	0xe1a07002	0	text_game	player	uPlayerQuest	[B]	玩家受击扣血处理 apply_damage_hp (+0x13d6 HP)
+fn:0x002f22e8	func	0x002f22e8	-	0xe92d47f0	0xe59d7024	0	text_game	player	uPlayerQuest	[C]	玩家受击反应 79 路分派器 (跳转表 0x2f2320)
+fn:0x002f2874	func	0x002f2874	-	0xe92d4070	0xe1a04000	0	text_game	player	uPlayerQuest	[C]	玩家风压与咆哮反应技能门控 check_wind_roar(pl, kind)
+fn:0x002f4ee0	func	0x002f4ee0	-	0xe92d4070	0xe1a04000	0	text_game	player	uPlayerQuest	[B]	玩家轻硬直霸体抵抗判定 check_flinch_resist
+fn:0x003015e0	func	0x003015e0	-	0xe92d41f0	0xe24dd008	0	text_game	player	uPlayerQuest	[B]	任务中使用道具扣除背包数量 consume_item
+fn:0x0030765c	func	0x0030765c	-	0xe92d4070	0xe1a05000	0	text_game	player	uPlWeapon	[C]	分配 uPlWeapon 武器模型实体内存 (0x1420 B)
+fn:0x00307698	func	0x00307698	-	0xe92d4010	0xe3a01006	0	text_game	player	uPlWeapon	[C]	uPlWeapon 武器模型实体构造函数
+fn:0x003078b8	func	0x003078b8	-	0xe92d4bf0	0xe28db018	0	text_game	player	uPlWeapon	[C]	武器/刀鞘父骨骼绑定与局部位姿更新 (+0x30/+0x34/+0x40..+0x6c)
+fn:0x003094d4	func	0x003094d4	-	0xe92d4ff0	0xe24dd00c	0	text_game	player	uPlWeapon	[C]	uPlWeapon (5,152 B) DTI 注册器
+fn:0x003542b8	func	0x003542b8	-	0xe92d4830	0xe24dd010	0	text_game	player	cAcPlayerEquip	[C]	cAcPlayerEquip (952 B) DTI 注册器
+fn:0x003cc040	func	0x003cc040	-	0xe92d4800	0xe24dd010	0	text_game	player	rFreeUseParam	[C]	rFreeUseParam (FUP 通用参数表, 128 B) DTI 注册器
+fn:0x004784b8	func	0x004784b8	-	0xe92d4ff0	0xe28db01c	0	text_game	player	uShellPlw10	[C]	弓扩散矢扇面角分发 (唯一直接引用 .rodata 0x0162b60c)
+fn:0x00480af4	func	0x00480af4	-	0xe92d48f0	0xe1a06001	0	text_game	player	uShellPlw13_000	[C]	操虫棍猎虫状态切换 set_state(kin, mode, subState) (+0x15bc/+0x15be)
+fn:0x00482164	func	0x00482164	-	0xe92d4070	0xe24dd010	0	text_game	player	uShellPlw13_000	[C]	uShellPlw13_000 (猎虫投射物实体, 5,712 B) DTI 注册器
+fn:0x004824dc	func	0x004824dc	-	0xe92d4070	0xe1a06001	0	text_game	player	uShellPlw13_000	[C]	猎虫指令通信入口 exec_cmd(kin, cmd 0..10), 含两张跳转表
+fn:0x00482924	func	0x00482924	-	0xe30115bc	0xe19010b1	0	text_game	player	uShellPlw13_000	[C]	猎虫每帧飞行/停靠状态调度器 (读 +0x15bc)
+fn:0x004cc29c	func	0x004cc29c	-	0xe92d4830	0xe24dd010	0	text_game	player	cHunterArtsBase	[C]	cHunterArtsBase (狩技静态参数基类, 32 B) DTI 注册器
+fn:0x004ce6b0	func	0x004ce6b0	-	0xe92d4800	0xe24dd010	0	text_game	player	rHunterArtsData	[C]	rHunterArtsData (.hta 狩技数据表, 112 B) DTI 注册器
+fn:0x004cf328	func	0x004cf328	-	0xe92d4830	0xe24dd010	0	text_game	player	sHunterArts	[C]	sHunterArts (36 B) DTI 注册器
+fn:0x0053a1dc	func	0x0053a1dc	-	0xe92d4bf0	0xe28db018	0	text_game	player	uCharacterModel	[B]	角色 LMT 动作播放底层入口 play_lmt_motion
+fn:0x0053b4e8	func	0x0053b4e8	-	0xe12fff1e	0xe12fff1e	1	text_game	player	uPlayerQuest07	[C]	相邻 4B bx lr 虚表桩簇首地址 (slot 56..59: 0x53b4e8..0x53b4f4)
+fn:0x00b4a124	func	0x00b4a124	-	0xe92d4800	0xe24dd010	0	text_mtf	player	rMotionList	[C]	rMotionList (LMT v0x43 动作列表资源, 104 B) DTI 注册器
+fn:0x00008b6c	func	0x00008b6c	-	0xe92d48f0	0xe24dd008	0	text_game	quest_save	sQuest	[B]	任务结算报酬界面加载入口 load_rewards
+fn:0x00144768	func	0x00144768	-	0xe92d4070	0xe1a04001	0	text_game	quest_save	sEquipBox	[C]	穿戴装备箱指定槽位 equip_item(sEquipBox, idx, a2, a3) (44 B 步长)
+fn:0x0014b0b0	func	0x0014b0b0	-	0xe92d48f0	0xe1a05000	0	text_game	quest_save	sEquipBox	[C]	sEquipBox 存档反序列化器 (member[3]: 2000 猎人+1000 猫+5440 B 套装+1632 B 尾)
+fn:0x0014b1c4	func	0x0014b1c4	-	0xe92d48f0	0xe1a05000	0	text_game	quest_save	sEquipBox	[C]	sEquipBox 存档序列化写出器 (与 0x14b0b0 成对)
+fn:0x0014b6ac	func	0x0014b6ac	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sEquipBox	[C]	sEquipBox (261,108 B) DTI 注册器
+fn:0x0019945c	func	0x0019945c	-	0xe92d4ff0	0xe24dd00c	0	text_game	quest_save	sItemBox	[B]	向道具箱存入物品 add_item(box, itemId, count, flags, &left)
+fn:0x00199ae4	func	0x00199ae4	-	0xe92d4ff0	0xe24ddfb1	0	text_game	quest_save	sItemBox	[C]	道具箱整理排序 sort_box (栈上定长 u32[2991] 物品 ID 上界表)
+fn:0x0019abe0	func	0x0019abe0	-	0xe1a02000	0xe3a00000	0	text_game	quest_save	sItemBox	[B]	应用道具套装预设 apply_loadout(sItemBox, setIdx 0..23) (+0x62f4)
+fn:0x0019b394	func	0x0019b394	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sItemBox	[C]	sItemBox (29,412 B) DTI 注册器
+fn:0x0019b670	func	0x0019b670	-	0xe92d4070	0xe1a05001	0	text_game	quest_save	sItemPouch	[B]	读取随身道具袋槽位 get_slot(pouch, idx 0..31, mode)
+fn:0x0019b7fc	func	0x0019b7fc	-	0xe92d4ff0	0xe24dd004	0	text_game	quest_save	sItemPouch	[B]	增减随身道具袋物品数量 add_item(pouch, itemId, delta, flags)
+fn:0x0019c21c	func	0x0019c21c	-	0xe92d4010	0xe3a0c000	0	text_game	quest_save	sFlagChecker	[B]	全局游戏标志位表查询 query_flag(table, flagId) (如 0x6b3 全地图解锁)
+fn:0x0019e404	func	0x0019e404	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sItemPouch	[C]	sItemPouch (428 B) DTI 注册器
+fn:0x0037a5ec	func	0x0037a5ec	-	0xe92d4070	0xe1a05000	0	text_game	quest_save	rQuestGroup	[B]	rQuestGroup 12 B 条目数组分配器 (size, align)
+fn:0x00388ee8	func	0x00388ee8	-	0xe92d4ff0	0xe24dd01c	0	text_game	quest_save	uUIResult	[B]	任务报酬界面主更新 update_rewards(ui, listKind) (+0x5c..+0x74 报酬列表)
+fn:0x0039b890	func	0x0039b890	-	0xe92d4800	0xe24dd010	0	text_game	quest_save	rQuestData	[C]	rQuestData (任务数据资源, 112 B) DTI 注册器
+fn:0x0039bd64	func	0x0039bd64	-	0xe92d4800	0xe24dd010	0	text_game	quest_save	rQuestGroup	[C]	rQuestGroup (主任务目录资源, 112 B, +0x64 count/+0x6c entries) DTI 注册器
+fn:0x003a24ac	func	0x003a24ac	-	0xe92d4010	0xe1a04000	0	text_game	quest_save	sQuest	[C]	设置任务结算结果状态 set_quest_result (写入 +0x4c=3/+0x50/+0x52)
+fn:0x003a5ed0	func	0x003a5ed0	-	0xe3510006	0x8a00003b	0	text_game	quest_save	sQuest	[C]	读取任务阶段状态 get_quest_state (校验/读 sQuest+0x50)
+fn:0x003a6108	func	0x003a6108	-	0xe92d4ff0	0xe24dd054	0	text_game	quest_save	sQuest	[B]	汇报怪物讨伐/捕获达成主目标 report_monster_result
+fn:0x003a75c8	func	0x003a75c8	-	0xe92d4ff0	0xe24dd064	0	text_game	quest_save	sQuest	[C]	任务结算猎杀/捕获计数入账 (按 0x50b64 索引写 137 槽存档数组)
+fn:0x003a8d68	func	0x003a8d68	-	0xe59010a4	0xe3a00000	0	text_game	quest_save	sQuest	[C]	查询任务难度等级类 get_rank_class(sQuest) (0 村/1 下位/3 上位/5 G位)
+fn:0x003a93b8	func	0x003a93b8	-	0xe92d4800	0xe59f10b4	0	text_game	quest_save	sQuest	[B]	放弃任务处理 abandon_quest(sQuest) (设阶段 6 与返回倒计时 +0xd0)
+fn:0x003ad988	func	0x003ad988	-	0xe92d4bf0	0xe1a06001	0	text_game	quest_save	sQuest	[B]	任务起始区号计算 resolve_start_area(state, questData) (设营地标记 +0x5b)
+fn:0x003b2174	func	0x003b2174	-	0xe92d4800	0xe24dd008	0	text_game	quest_save	sQuestSelector	[C]	任务解锁条件判定 is_quest_open(selector, questId) (头 0x20 B 受插件签名保护)
+fn:0x003b54b8	func	0x003b54b8	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sQuest	[C]	sQuest (7,144 B) DTI 注册器
+fn:0x003ba078	func	0x003ba078	-	0xe92d4010	0xe1a04000	0	text_game	quest_save	sQuestSelector	[B]	加载已承接任务资源包 load_quest(selector, questId)
+fn:0x003ba50c	func	0x003ba50c	-	0xe92d48f0	0xe1a04001	0	text_game	quest_save	sQuestSelector	[B]	按任务号查询 rQuestData 资源指针 lookup_quest_data(selector, questId)
+fn:0x003bd200	func	0x003bd200	-	0xe92d4010	0xe1a04000	0	text_game	quest_save	sQuestSelector	[B]	任务承接前状态初始化 prepare_accept(selector)
+fn:0x003c489c	func	0x003c489c	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sQuestSelector	[C]	sQuestSelector (57,624 B) DTI 注册器
+fn:0x003c6180	func	0x003c6180	-	0xe92d41f0	0xe1a04000	0	text_game	quest_save	sQuest	[C]	生成任务结算随从猫报酬列表 build_palico_reward_list
+fn:0x003df2a8	func	0x003df2a8	-	0xe92d4830	0xe1a05000	0	text_game	quest_save	sFestaSaveData	[C]	存档反序列化定长字节块读取原语 save_read_bytes(stream, dst, size)
+fn:0x003df378	func	0x003df378	-	0xe92d4830	0xe1a05000	0	text_game	quest_save	sFestaSaveData	[C]	存档序列化定长字节块写出原语 save_write_bytes(stream, src, size)
+fn:0x003e77b0	func	0x003e77b0	-	0xe92d4830	0xe59f017c	0	text_game	quest_save	sFestaSaveData	[C]	存档 19 个顶层成员反序列化总调度器 load_all_members
+fn:0x003e98fc	func	0x003e98fc	-	0xe92d4830	0xe24dd010	0	text_game	quest_save	sFestaSaveData	[C]	sFestaSaveData (140 B) DTI 注册器
+fn:0x003f8634	func	0x003f8634	-	0xe590001c	0xe2400005	0	text_game	quest_save	sQuest	[C]	判断是否处于任务进行态 is_in_quest (判 *(sQuest+0x1c)-5 <= 3 位掩码 0b1011)
+fn:0x0051dbb4	func	0x0051dbb4	-	0xe92d4070	0xe1a04001	0	text_game	quest_save	sUserInfo	[C]	sUserInfo (member[2] 外层/成员#4) 存档反序列化器
+fn:0x0051e6d8	func	0x0051e6d8	-	0xe92d4ff0	0xe24dd044	0	text_game	quest_save	sUserInfo	[C]	按任务记录序号置位 cleared/seen 持久位图 (+0x42c/+0x52c)
+fn:0x00523150	func	0x00523150	-	0xe5902024	0xe0821001	0	text_game	quest_save	sUserInfo	[C]	增减玩家所持金钱 add_zenny(sUserInfo, delta) (+0x24, 上限 9,999,999)
+fn:0x00524e58	func	0x00524e58	-	0xe92d4ff0	0xe24dd004	0	text_game	quest_save	sUserInfo	[C]	重建运行时任务通关/解锁位图 (+0x35f0/+0x35fc/+0x3608, 只增不清)
+fn:0x00528040	func	0x00528040	-	0xe92d4070	0xe24dd010	0	text_game	quest_save	sUserInfo	[C]	sUserInfo (17,584 B) DTI 注册器
+fn:0x008794cc	func	0x008794cc	-	0xe92d4800	0xe24dd010	0	text_mtf	quest_save	sSavedata	[C]	sSavedata (底层主机存档访问单例, 4,000 B) DTI 注册器
+fn:0x002596d0	func	0x002596d0	-	0xe92d48f0	0xe1a05000	0	text_game	otomo	sOtomo	[C]	任务开局生成随从猫实体 spawn_selected (写 sOtomo+0x1c/+0x20, 预留第 3 槽 +0x24)
+fn:0x002639ac	func	0x002639ac	-	0xe92d4ff0	0xe24dd004	0	text_game	otomo	sOtomo	[C]	sOtomo (member[7]) 随从猫存档反序列化器 (157 bit 头 + 84x324 B 随从槽)
+fn:0x00264f4c	func	0x00264f4c	-	0xe92d4830	0xe24dd010	0	text_game	otomo	sOtomo	[C]	sOtomo (304,548 B) DTI 注册器
+fn:0x00268b6c	func	0x00268b6c	-	0xe92d4830	0xe24dd010	0	text_game	otomo	uOtomoLobby	[C]	uOtomoLobby (大厅随从猫实体, 10,064 B) DTI 注册器
+fn:0x00269b14	func	0x00269b14	-	0xe92d4830	0xe24dd010	0	text_game	otomo	uOtomo	[C]	uOtomo (任务随从猫实体, 15,952 B) DTI 注册器
+fn:0x00283bb8	func	0x00283bb8	-	0xe92d41f0	0xe24dd008	0	text_game	otomo	uOtomo	[B]	随从猫外观装备模型切换请求 request_equip_model
+fn:0x0001bdc0	func	0x0001bdc0	-	0xe92d4830	0xe24dd010	0	text_game	stage_camera	sFestaCamera	[C]	sFestaCamera (7,312 B) DTI 注册器
+fn:0x0001edc4	func	0x0001edc4	-	0xe92d41f0	0xe24dd010	0	text_game	stage_camera	uFestaCamera	[C]	uFestaCamera (1,088 B) DTI 注册器
+fn:0x0001fec4	func	0x0001fec4	-	0xe92d4ff0	0xe24dd034	0	text_game	stage_camera	uQuestCamera	[B]	目标相机怪物锁定切换输入处理 target_selection
+fn:0x00021a90	func	0x00021a90	-	0xe92d4070	0xed2d8b10	0	text_game	stage_camera	uQuestCamera	[B]	任务相机每帧旋转平滑更新 move (向 goal yaw +0x9ec 趋近当前 +0x9dc)
+fn:0x00023d80	func	0x00023d80	-	0xe92d4070	0xed2d8b02	0	text_game	stage_camera	uQuestCamera	[B]	任务相机视角构图/拉近/震动更新 update_view
+fn:0x00024e54	func	0x00024e54	-	0xe92d4ff0	0xe24dd004	0	text_game	stage_camera	uQuestCamera	[C]	任务相机缩放与注视点更新 (+0x3c FOV/+0x40 eye/+0x60 target/+0x85c owner)
+fn:0x00029a58	func	0x00029a58	-	0xe92d41f0	0xe5d02a8e	0	text_game	stage_camera	uQuestCamera	[B]	获取目标相机当前锁定怪物指针 get_target_monster(cam)
+fn:0x00183fb4	func	0x00183fb4	-	0xe92d4830	0xe24dd010	0	text_game	stage_camera	sMhCollision	[C]	sMhCollision (28,624 B) DTI 注册器
+fn:0x0031bd44	func	0x0031bd44	-	0xe92d4830	0xe24dd010	0	text_game	stage_camera	sPop	[C]	sPop (采集点管理器, 232 B) DTI 注册器
+fn:0x003f92bc	func	0x003f92bc	-	0xe92d4830	0xe24dd010	0	text_game	stage_camera	sGameControl	[C]	sGameControl (176 B) DTI 注册器
+fn:0x0050005c	func	0x0050005c	-	0xe92d4ff0	0xe28db01c	0	text_game	stage_camera	sStage	[C]	区域边缘换区检测 check_area_move (写 sGameControl+0x4a/+0x51, sStage+0x1a4 |= 2)
+fn:0x00505538	func	0x00505538	-	0xe92d4070	0xe24dd010	0	text_game	stage_camera	sStage	[C]	sStage (1,200 B) DTI 注册器
+fn:0x0050eff4	func	0x0050eff4	-	0xe92d41f0	0xe24dd008	0	text_game	stage_camera	sVillage	[B]	请求加载村庄通用与本地化 UI 归档 request_town_arcs(sVillage, flags, 0, 0)
+fn:0x00510760	func	0x00510760	-	0xe92d4830	0xe24dd010	0	text_game	stage_camera	sVillage	[C]	sVillage (1,152 B) DTI 注册器
+fn:0x006bd0fc	func	0x006bd0fc	-	0xe92d48f0	0xe28db010	0	text_game	stage_camera	sVillage	[B]	村庄/集会所步行态主更新 town_idle_update (驱动任务出发轮询)
+fn:0x00807368	func	0x00807368	-	0xe92d4c70	0xe28db010	0	text_mtf	stage_camera	sStage	[C]	换区触发体碰撞盒测试 test_exit_volume
+fn:0x00b8866c	func	0x00b8866c	-	0xe92d4010	0xe24dd010	0	text_mtf	stage_camera	sArea	[C]	sArea (14,408 B) DTI 注册器
+fn:0x00c11230	func	0x00c11230	-	0xe92d4830	0xe24dd020	0	text_mtf	stage_camera	sCollision	[C]	sCollision (MTF SBC 地形碰撞管理, 28,624 B) DTI 注册器
+fn:0x00544db8	func	0x00544db8	-	0xe92d4830	0xe1a05000	0	text_game	ui_hud	sUI	[C]	全局 GUI 界面绘制总控 draw_gui (经 GOT 0x1838bd8 读 sUI, 调 0x55fd30)
+fn:0x005456e4	func	0x005456e4	-	0xe92d4ff0	0xe24dd01c	0	text_game	ui_hud	cGUI	[B]	遍历 GUI 布局控件对象子树 walk_objects(layout, obj)
+fn:0x00548b7c	func	0x00548b7c	-	0xe92d4ff0	0xe24dd014	0	text_game	ui_hud	uUIMenu	[B]	狩猎风格选择菜单打开入口 open_style_menu
+fn:0x005490fc	func	0x005490fc	-	0xe92d4ff0	0xe24dd004	0	text_game	ui_hud	uUIMenu	[B]	狩猎风格选择菜单每帧更新 update_style_menu
+fn:0x0054ee98	func	0x0054ee98	-	0xe92d4ff0	0xe24dd00c	0	text_game	ui_hud	cUIListCursor	[B]	列表菜单光标每帧更新 update
+fn:0x005530b8	func	0x005530b8	-	0xe3a02000	0xe5802008	0	text_game	ui_hud	cUIGridCursor	[B]	网格菜单光标分发器 dispatch
+fn:0x0055a218	func	0x0055a218	-	0xe92d4bf0	0xe24dd098	0	text_game	ui_hud	sMessage	[B]	装载 42 槽大厅 GMD 文本表 setup_lobby_gmds(sMessage)
+fn:0x0055bda4	func	0x0055bda4	-	0xe1a00001	0xeaebd36d	0	text_game	ui_hud	sMessage	[C]	怪物名称 GMD 索引映射 get_monster_name_index (尾跳 0x50b64)
+fn:0x0055bf34	func	0x0055bf34	-	0xe92d4ff0	0xe24dd00c	0	text_game	ui_hud	sMessage	[C]	sMessage (164 B) DTI 注册器
+fn:0x0055e854	func	0x0055e854	-	0xe92d4070	0xe24dd010	0	text_game	ui_hud	sUI	[B]	打开道具/装备箱界面 open_item_box(sUI, a1, 0, 0, mode) -> 写入 sUI+0x160
+fn:0x0055f1bc	func	0x0055f1bc	-	0xe92d4010	0xe24dd008	0	text_game	ui_hud	sUI	[C]	初始化系统软件键盘上下文 init_system_keyboard (清零 +0x1c 300 B, 置 +0x200=1)
+fn:0x0055f208	func	0x0055f208	-	0xe3a0c001	0xe5c0c020	0	text_game	ui_hud	sUI	[C]	拉起原生系统软件键盘参数配置 open_system_keyboard
+fn:0x0055f760	func	0x0055f760	-	0xe92d4070	0xe1a05000	0	text_game	ui_hud	sUI	[B]	轮询系统软件键盘输入并读取 +514..+621 UTF-8 文本 poll_system_keyboard
+fn:0x00562060	func	0x00562060	-	0xe92d4ff0	0xe24dd00c	0	text_game	ui_hud	sUI	[C]	sUI (17,904 B) DTI 注册器
+fn:0x0060dcec	func	0x0060dcec	-	0xe92d47f0	0xe1a04000	0	text_game	ui_hud	cUIOPlayerInfoListPanel	[B]	刷新单名玩家信息铭牌与武器图标 refresh_entry
+fn:0x0060e3b8	func	0x0060e3b8	-	0xe92d4070	0xe24dd068	0	text_game	ui_hud	cUIOPlayerInfoListPanel	[B]	初始化 4 人任务玩家信息铭牌面板 (+0x4c..+0x58)
+fn:0x00619494	func	0x00619494	-	0xe92d4ff0	0xe24dd004	0	text_game	ui_hud	cUIOMap	[B]	任务小地图全部标记槽每帧更新 update_markers
+fn:0x0061a064	func	0x0061a064	-	0xe92d4ff0	0xe28db01c	0	text_game	ui_hud	cUIOMap	[B]	任务小地图大型怪物标记槽处理器 (type=3)
+fn:0x0061d794	func	0x0061d794	-	0xe92d4010	0xe1a04000	0	text_game	ui_hud	uUIQuestMap	[B]	任务地图全局/缩放切换控制器 (+0x4c 模式, +0x58 全图/+0x5c 缩放图)
+fn:0x00648ce0	func	0x00648ce0	-	0xe92d4010	0xe1a04000	0	text_game	ui_hud	cUIOKinsectHud	[C]	操虫棍三灯与猎虫 HUD 更新入口
+fn:0x0064b414	func	0x0064b414	-	0xe92d48f0	0xe1a04000	0	text_game	ui_hud	cUIOSpiritHud	[C]	太刀练气与气刃等级 HUD 指针更新入口
+fn:0x00657338	func	0x00657338	-	0xe92d4bf0	0xe1a04000	0	text_game	ui_hud	cUIOTargetPanel	[C]	目标相机锁定提示 UI 面板更新入口
+fn:0x006657d0	func	0x006657d0	-	0xe92d4070	0xe24dd070	0	text_game	ui_hud	uUIHud	[B]	任务 HUD 主初始化 uUIHud::init (构建 [hud+0x34] 槽位表)
+fn:0x006658ec	func	0x006658ec	-	0xe92d48f0	0xe24dd070	0	text_game	ui_hud	uUIHud	[B]	构建剑士/枪手通用 HUD 部件 (槽 0/1/2/3/4/6/7/0xa/0xb/0x10)
+fn:0x00665ad8	func	0x00665ad8	-	0xe92d4070	0xe24dd070	0	text_game	ui_hud	uUIHud	[B]	按当前武器种类构建专属武器 HUD 部件 (槽 5/6/0x10)
+fn:0x00667b6c	func	0x00667b6c	-	0xe92d4830	0xe24dd010	0	text_game	ui_hud	uUIHud	[C]	uUIHud (256 B) DTI 注册器
+fn:0x0067b544	func	0x0067b544	-	0xe92d47f0	0xe24ddf42	0	text_game	ui_hud	uUITitle	[B]	标题流程状态机 (Logo/开场动画/Press A/主菜单, +4 状态字节)
+fn:0x006ce4b8	func	0x006ce4b8	-	0xe92d4ff0	0xe24ddf85	0	text_game	ui_hud	uNpc	[B]	村庄 NPC 对话与设施切换状态机 (+0x16c2 state/+0x16c4 facility)
+fn:0x006f1ae8	func	0x006f1ae8	-	0xe92d41f0	0xe24dd018	0	text_game	ui_hud	uUISmithy	[B]	加工店锻造/幻化菜单每帧更新入口
+fn:0x00712584	func	0x00712584	-	0xe92d47f0	0xe1a08001	0	text_game	ui_hud	uUIItemBox	[B]	道具箱/装备箱界面构造函数 uUIItemBox::ctor
+fn:0x00713db8	func	0x00713db8	-	0xe92d4070	0xe1a04000	0	text_game	ui_hud	uUIItemBox	[B]	道具箱/装备箱界面每帧更新入口
+fn:0x00781e34	func	0x00781e34	-	0xe92d4010	0xe1a04000	0	text_game	ui_hud	uUIQuestCounter	[B]	任务柜台界面每帧更新 (+0x3c 状态/+0x44 光标/+0x48 任务号数组)
+fn:0x00919cfc	func	0x00919cfc	-	0xe92d4ff0	0xe24dd004	0	text_mtf	ui_hud	cGUI	[B]	绘制单个活动 GUI 布局对象 draw_layout(layout, ctx)
+fn:0x00a4fc9c	func	0x00a4fc9c	-	0xe92d47f0	0xe24dd008	0	text_mtf	ui_hud	cGUISprite	[B]	绘制 GUI 2D 精灵图元 sprite_draw
+fn:0x00b7f380	func	0x00b7f380	-	0xe92d4070	0xe1a05001	0	text_mtf	ui_hud	rGUI	[C]	rGUI 加载器 (校验魔数 GUI\0 与版本 0x00022715 后调用 0xb7f988)
+fn:0x00b7f988	func	0x00b7f988	-	0xe92d4ff0	0xe24ddfc9	0	text_mtf	ui_hud	rGUI	[C]	rGUI 14 节区指针与字符串表重定位器 setup
+fn:0x00b812d0	func	0x00b812d0	-	0xe92d4800	0xe24dd010	0	text_mtf	ui_hud	rGUI	[C]	rGUI (136 B, typeHash 0x22948394) DTI 注册器
+fn:0x00ba2d9c	func	0x00ba2d9c	-	0xe92d4800	0xe24dd010	0	text_mtf	ui_hud	sGUI	[C]	sGUI (MTF GUI 核心单例, 304 B) DTI 注册器
+fn:0x004d5e14	func	0x004d5e14	-	0xe1a02000	0xe3a00000	0	text_game	audio	sSoundControl	[B]	动态切换武器音效银行 switch_weapon_bank
+fn:0x004d74f8	func	0x004d74f8	-	0xe3510000	0x13520000	0	text_game	audio	sFestaSound	[B]	执行单条 MSS 动作音效调用项 play_mss_item(layer, ctrl, item)
+fn:0x004d75ec	func	0x004d75ec	-	0xe92d4ff0	0xe28db01c	0	text_game	audio	sFestaSound	[C]	基于临时声音视图触发播放 MSS 音效记录 play_mss_view
+fn:0x004d9bec	func	0x004d9bec	-	0xe92d48f0	0xe24dd018	0	text_game	audio	rFestaSoundSequence	[C]	rFestaSoundSequence (MSS\0 v0x20131015) 加载器 (+104 LUT/+108 序列目录)
+fn:0x004d9dbc	func	0x004d9dbc	-	0xe92d4830	0xe1a0c000	0	text_game	audio	rFestaSoundSequence	[C]	MSS 动作序列目录查询访问器 get_seq
+fn:0x004d9e40	func	0x004d9e40	-	0xe3510000	0xe3a00000	0	text_game	audio	rFestaSoundSequence	[C]	MSS 帧触发组访问器 get_group
+fn:0x004d9e68	func	0x004d9e68	-	0xe3510000	0xe3a00000	0	text_game	audio	rFestaSoundSequence	[C]	MSS 声音调用记录与参数载荷访问器 get_call
+fn:0x004d9ecc	func	0x004d9ecc	-	0xe92d4800	0xe24dd010	0	text_game	audio	rFestaSoundSequence	[C]	rFestaSoundSequence (112 B, typeHash 0x10ebe843) DTI 注册器
+fn:0x004da8ec	func	0x004da8ec	-	0xe92d4800	0xe24dd010	0	text_game	audio	sFestaSound	[C]	sFestaSound (206,976 B) DTI 注册器
+fn:0x004e0ee8	func	0x004e0ee8	-	0xe92d4830	0xe24dd010	0	text_game	audio	sSoundControl	[C]	sSoundControl (7,232 B) DTI 注册器
+fn:0x004e60d4	func	0x004e60d4	-	0xe92d41f0	0xe1d140b0	0	text_game	audio	sSoundControl	[B]	战斗与地图 BGM 选曲路由 select_bgm
+fn:0x004f0be8	func	0x004f0be8	-	0xe92d4ff0	0xe24dd00c	0	text_game	audio	sFestaSound	[C]	角色动作类别音效播放入口 play_actor_se
+fn:0x004f1974	func	0x004f1974	-	0xe92d47f0	0xe24dd008	0	text_game	audio	sFestaSound	[B]	怪物骨骼挂载 MSS 音效请求 play_enemy_se(mgr, mon, reqId, bone, flag)
+fn:0x00b6d72c	func	0x00b6d72c	-	0xe1a02000	0xe59230b4	0	text_mtf	audio	rSoundStreamRequest	[B]	STQR v8 Opus 流式 BGM 路由入口 route_stqr
+fn:0x00b6d7e4	func	0x00b6d7e4	-	0xe92d4800	0xe24dd010	0	text_mtf	audio	rSoundStreamRequest	[C]	rSoundStreamRequest (STQR v8, 192 B) DTI 注册器
+fn:0x00be28c4	func	0x00be28c4	-	0xe92d4ff0	0xe28db01c	0	text_mtf	audio	sSound	[B]	3D 音频声源空间位置追踪更新 update_3d_emitter
+fn:0x00c05ca0	func	0x00c05ca0	-	0xe92d4830	0xe24dd010	0	text_mtf	audio	sSound	[C]	sSound (206,976 B) DTI 注册器
+fn:0x00040978	func	0x00040978	-	0xe92d4bf0	0xe24dd008	0	text_game	effect	sFestaProofEffect	[C]	创建 EFL/PEL 粒子与模型特效入口 create_effect
+fn:0x00041be8	func	0x00041be8	-	0xe92d4830	0xe24dd010	0	text_game	effect	sFestaProofEffect	[C]	sFestaProofEffect (2,160 B) DTI 注册器
+fn:0x00070028	func	0x00070028	-	0xe92d41f0	0xe24dd008	0	text_game	effect	uFestaEnemy	[C]	怪物 PSL 动作特效发布器 (虚表 slot 75, 中段 0x70050 为条件门控位)
+fn:0x0032484c	func	0x0032484c	-	0xe92d4010	0xe24dd010	0	text_game	effect	rProofEffectList	[C]	rProofEffectList (PEL\0, typeHash 0x5a525c16, 176 B) DTI 注册器
+fn:0x00324c18	func	0x00324c18	-	0xe92d4800	0xe24dd010	0	text_game	effect	rProofEffectMotSequenceList	[C]	rProofEffectMotSequenceList (PSL\0, typeHash 0x254309c9, 104 B) DTI 注册器
+fn:0x00326d60	func	0x00326d60	-	0xe92d4800	0xe24dd010	0	text_game	effect	sProofEffect	[C]	sProofEffect (112 B) DTI 注册器
+fn:0x009c06a0	func	0x009c06a0	-	0xe92d4800	0xe24dd010	0	text_mtf	effect	uEffect	[C]	uEffect (基础特效单元, 528 B) DTI 注册器
+fn:0x00ab7f2c	func	0x00ab7f2c	-	0xe92d4bf0	0xe24dd008	0	text_mtf	effect	uEffectPoly	[C]	动态多边形/刀光残影特效顶点更新 (vt 0x1790c84 slot 24)
+fn:0x00b5d140	func	0x00b5d140	-	0xe92d4800	0xe24dd010	0	text_mtf	effect	rEffectList	[C]	rEffectList (EFL\0 v0x20120306, typeHash 0x6d5ae854, 152 B) DTI 注册器
+fn:0x00b927e0	func	0x00b927e0	-	0xe92d4800	0xe24dd010	0	text_mtf	effect	sEffect	[C]	sEffect (MTF 特效系统单例, 848 B) DTI 注册器
+fn:0x00ce494c	func	0x00ce494c	-	0xe92d4800	0xe24dd010	0	text_mtf	effect	rEffectAnim	[C]	rEffectAnim (EAN\0 v0x20120224, typeHash 0x4e397417, 112 B) DTI 注册器
+fn:0x002176c4	func	0x002176c4	-	0xe92d41f0	0xe24dd010	0	text_game	network	sFestaNetwork	[B]	向联机集会所会话广播承接任务号 post_session_quest(session, questId, 0)
+fn:0x00227a98	func	0x00227a98	-	0xe1a01000	0xe3a00000	0	text_game	network	sFestaNetwork	[B]	查询当前是否处于联机网络会话 is_online_session(net)
+fn:0x00227b3c	func	0x00227b3c	-	0xe92d4800	0xe1a02000	0	text_game	network	sFestaNetwork	[B]	按服务 ID 获取集会所会话对象 get_session_service(net, serviceId)
+fn:0x00227ba8	func	0x00227ba8	-	0xe5d0063e	0xe12fff1e	0	text_game	network	sFestaNetwork	[C]	读取在线同步标志 *(u8*)(net + 0x63e) (8 B 叶函数)
+fn:0x0022e474	func	0x0022e474	-	0xe306125a	0xe3a02001	0	text_game	network	sFestaNetwork	[B]	触发联机集会所玩家装备/道具状态同步 sync_hub_state(net)
+fn:0x0022ee68	func	0x0022ee68	-	0xe92d4070	0xe24dd010	0	text_game	network	sFestaNetwork	[C]	sFestaNetwork (90,744 B) DTI 注册器
+fn:0x00ba8884	func	0x00ba8884	-	0xe92d4070	0xe24dd010	0	text_mtf	network	sNetwork	[C]	sNetwork (MTF 网络基类单例, 992 B) DTI 注册器
+fn:0x00152960	func	0x00152960	-	0xe30026cf	0xe2410001	0	text_game	system_input	sFestaFileLoader	[C]	按全局文件 ID 加载资源归档 request_by_id (用于 wNN/wNN_sa 与自建 ID >=0x10700)
+fn:0x001529a8	func	0x001529a8	-	0xe92d4ff0	0xe24dd014	0	text_game	system_input	sFestaFileLoader	[C]	按类别/编号请求加载 .arc 归档 request_arc(loader, kind, num, extra, owner)
+fn:0x00153030	func	0x00153030	-	0xe5901040	0xe3510000	0	text_game	system_input	sFestaFileLoader	[C]	检查归档加载器是否仍有在途请求 is_busy(loader) (测 [loader+0x40] != 0)
+fn:0x00153204	func	0x00153204	-	0xe92d4830	0xe24dd010	0	text_game	system_input	sFestaFileLoader	[C]	sFestaFileLoader (80 B) DTI 注册器
+fn:0x0015334c	func	0x0015334c	-	0xe92d4800	0xe24dd008	0	text_game	system_input	sFestaFileLoader	[C]	请求加载怪物专属 .arc 归档 em_arc_request
+fn:0x0015339c	func	0x0015339c	-	0xe92d41f0	0xe24dd010	0	text_game	system_input	sFestaFileLoader	[C]	按 kind 分支格式化 .arc 相对路径 build_arc_path (含地图/怪物/村落路径)
+fn:0x003de064	func	0x003de064	-	0xe92d48f0	0xe1a04000	0	text_game	system_input	sFestaPad	[C]	更新按键缓冲对象 cur/prev/trig/rel 四字 (+4..+0x10) update_button_obj
+fn:0x003de4b0	func	0x003de4b0	-	0xe92d4800	0xe59f0034	0	text_game	system_input	sFestaPad	[B]	将引擎原始按键字映射为玩法按键字 translate_gameplay_buttons
+fn:0x003de5dc	func	0x003de5dc	-	0xe92d4830	0xe24dd010	0	text_game	system_input	sFestaPad	[C]	sFestaPad (27,728 B) DTI 注册器
+fn:0x003ea2ec	func	0x003ea2ec	-	0xe92d4830	0xe24dd010	0	text_game	system_input	sFestaUnit	[C]	sFestaUnit (427,808 B, 活跃 uUnit 注册表) DTI 注册器
+fn:0x0065f93c	func	0x0065f93c	-	0xe59f001c	0xe304146e	0	text_game	system_input	sFestaPad	[C]	返回当前奔跑键掩码 R(0x40) 或 ZR(0x800) (读 sUserInfo+0x446e 肩键选项)
+fn:0x0093af60	func	0x0093af60	-	0xe92d4010	0xe1a04000	0	text_mtf	system_input	uCharacterModel	[C]	角色骨骼模型每帧世界矩阵更新 update_model
+fn:0x00950bcc	func	0x00950bcc	-	0xe5d00006	0xe7e00150	0	text_mtf	system_input	cMotionCtrl	[C]	查询动作播放器循环/结束标志 is_motion_done(actor + 0x4b0)
+fn:0x00ba5824	func	0x00ba5824	-	0xe92d4ff0	0xe24dd004	0	text_mtf	system_input	sMain	[C]	主循环帧同步与时间步长计算 frame_sync (读 +0x380e8 ticks 写 +0x68 帧步长)
+fn:0x00ba6b64	func	0x00ba6b64	-	0xe92d4800	0xe24dd010	0	text_mtf	system_input	sMain	[C]	sMain (229,952 B) DTI 注册器
+fn:0x00bade70	func	0x00bade70	-	0xe92d4010	0xe24dd010	0	text_mtf	system_input	sPad	[C]	sPad (27,552 B) DTI 注册器
+fn:0x00bc5ffc	func	0x00bc5ffc	-	0xe92d4800	0xe24dd010	0	text_mtf	system_input	sRender	[C]	sRender (4,504,312 B) DTI 注册器
+fn:0x00bcc2a0	func	0x00bcc2a0	-	0xe92d4830	0xe24dd010	0	text_mtf	system_input	sResource	[C]	sResource (181,336 B) DTI 注册器
+fn:0x00c067ec	func	0x00c067ec	-	0xe92d48f0	0xe1a05002	0	text_mtf	system_input	sUnit	[B]	将 uUnit 派生实例注册进活动帧更新线 register_unit(sUnit, moveLine, unit, 0, 0)
+fn:0x00c0885c	func	0x00c0885c	-	0xe92d4830	0xe24dd010	0	text_mtf	system_input	sUnit	[C]	sUnit (427,808 B) DTI 注册器
+fn:0x01160a04	func	0x01160a04	-	0xe92d4010	0xe24dd008	0	text_species_wpn	player	uPlayerQuest00	[C]	w00 大剑主动作状态机分发器 (uPlayerQuest00 vt slot 201)
+fn:0x011998b0	func	0x011998b0	-	0xe92d4010	0xe24dd008	0	text_species_wpn	player	uPlayerQuest07	[C]	w07 太刀 154 路主动作状态机分发器 (uPlayerQuest07 vt slot 201, 读 +0x250a)
+fn:0x0119ed68	func	0x0119ed68	-	0xe59f000c	0xe08f0000	0	text_species_wpn	player	uPlayerQuest07	[C]	w07 太刀气刃等级查询 get_spirit_rank (vt slot 513)
+fn:0x0119ed98	func	0x0119ed98	-	0xe92d4070	0xe1a05001	0	text_species_wpn	player	uPlayerQuest07	[B]	w07 太刀增减气刃等级 add_spirit_rank(pl, delta) (+0x3330)
+fn:0x0119eef0	func	0x0119eef0	-	0xe92d4830	0xe1a04000	0	text_species_wpn	player	uPlayerQuest07	[C]	w07 太刀练气衰减与刃气倒计时更新 (vt slot 314, +0x2780/+0x3328/+0x332c)
+fn:0x011aa60c	func	0x011aa60c	-	0xe92d48f0	0xe1a04000	0	text_species_wpn	player	uPlayerQuest09	[C]	w09 铳枪每帧派生指令构造器 (vt slot 139, 写入 +0x1424)
+fn:0x011aa8d0	func	0x011aa8d0	-	0xe302150a	0xe19010b1	0	text_species_wpn	player	uPlayerQuest09	[C]	w09 铳枪主动作状态机分发器 (vt slot 201, 读 +0x250a)
+fn:0x011cca24	func	0x011cca24	-	0xe92d4010	0xe24dd008	0	text_species_wpn	player	uPlayerQuest13	[C]	w13 操虫棍 162 路主动作状态机分发器 (vt slot 201, 读 +0x250a)
+fn:0x011d30b0	func	0x011d30b0	-	0xe92d4070	0xe1a05001	0	text_species_wpn	player	uPlayerQuest13	[B]	w13 操虫棍猎虫三灯精华状态重置 reset_extracts
+fn:0x011d3304	func	0x011d3304	-	0xe3510000	0x0a00000b	0	text_species_wpn	player	uPlayerQuest13	[B]	w13 操虫棍设置猎虫捕获精华槽 set_carried_extract
+fn:0x011d3340	func	0x011d3340	-	0xe3031350	0xe3a02000	0	text_species_wpn	player	uPlayerQuest13	[C]	w13 操虫棍清零猎虫携带精华字节 (+0x3350 = 0)
+fn:0x011d3350	func	0x011d3350	-	0xe92d4bf0	0xed2d8b04	0	text_species_wpn	player	uPlayerQuest13	[B]	w13 操虫棍猎虫归还应用三灯精华 apply_returned_extract
+fn:0x011e8004	func	0x011e8004	-	0xe92d4010	0xe24dd008	0	text_species_wpn	player	uPlayerQuest15	[C]	w15 猎猫主动作状态机分发器 (uPlayerQuest15 vt slot 201)
