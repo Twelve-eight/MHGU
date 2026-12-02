@@ -12,8 +12,9 @@
 // functions separately because a handful of 10k-instruction functions dominates the instruction percentage.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "G:/omp works/MHGU";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const INV = path.join(ROOT, "docs/analysis/code/inventory");
 const CODE = path.join(ROOT, "docs/analysis/code");
 const OUT = path.join(INV, "coverage-report.tsv");

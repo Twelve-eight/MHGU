@@ -6,8 +6,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "G:/omp works/MHGU";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const INV = ROOT + "/docs/analysis/code/inventory/";
 const SAMPLE = Number(process.env.SAMPLE || 100000);
 

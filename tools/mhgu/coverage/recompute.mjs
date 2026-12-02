@@ -12,10 +12,11 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { RULES, LABELS, labelOf } from "./taxonomy.mjs";
 
-const ROOT = "G:/omp works/MHGU";
-const fnArg = process.argv.reduce((a, v, i) => (v === "--functions" ? process.argv[i + 1] : a), []);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const fnArg = process.argv.reduce((a, v, i) => (v === "--functions" ? process.argv[i + 1] : a), null);
 const SRC = fnArg || path.join(ROOT, "docs/data/functions.csv.gz"); // use docs/data/functions-retile.csv.gz for real functions
 const OLD = path.join(ROOT, "docs/analysis/code/inventory/tiers.csv");
 // Two spines, never one file doing both jobs: the no-seed run keeps tiers-recomputed.csv as the reproducible baseline

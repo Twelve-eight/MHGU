@@ -22,7 +22,12 @@ cd tools/mhgu
 npm i --no-save opus-decoder ogg-opus-decoder
 ```
 
-**History note.** Commits `f16e75f`…`HEAD` (26 unpushed commits as of 2026-11-03) still contain the vendor blobs in
-their trees. Nothing has been pushed since they were added, so no public exposure happened. Before the first
-`git push`, either rewrite those commits (`git filter-repo --path tools/mhgu/vendor --invert-paths`) or rebuild the
-branch on top of `origin/master` without the vendor paths.
+**History note (corrected 2026-12-02).** `tools/mhgu/vendor/` is **absent from the current `HEAD` tree**
+(`git ls-tree -r origin/master -- tools/mhgu/vendor` is empty; removed from the index in `cf03eeb` and listed in
+`.gitignore`). However, earlier commits `f16e75f`…`cf03eeb` (containing those 101 MIT files) **were pushed to public
+`origin/master` on 2026-11-04** and remain reachable in published git history (verified in
+`docs/reports/repo-review-mhgu.md` F1; an older 2026-11-03 draft of this notice incorrectly stated they were unpushed).
+Because all packages are MIT-licensed with their own license notices intact, this is not a license violation; if full
+removal from public history is desired, back up with `git bundle` first and run
+`git filter-repo --path tools/mhgu/vendor --invert-paths` followed by a force-push. Otherwise, retain this attribution
+notice alongside the repo.

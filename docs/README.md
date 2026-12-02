@@ -22,12 +22,16 @@
 | `analysis/external/` | 外部项目吸收：SUYU-GURecomp（GPL-3.0，**只记事实不抄代码**，每条带出处 + 本机反汇编核验状态）；入口 `suyu-addr-check.md` / `suyu-gs-part1.md` / `chunks/spk-format.md` / 审计 `suyu-gurecomp-audit.md` | ✅（事实已核验）|
 | `mechanics/` | 游戏机制综述（据 mhgu.db + ARM32 机器码校验整理）| ✅ |
 | `wiki/` | **玩家向 46 篇机制百科**（肉质、部位破坏、动作值、武器树、狩技与全任务，索引见 [`wiki/README.md`](wiki/README.md)）| ✅ |
-| `formats/` | **MT Framework Switch (NX) 容器二进制规范**（[`GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md`](formats/GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md)、[`CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md`](formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md)）| ✅ |
-| `data/` | 派生 TSV/JSON 权威表（18 MB `mhgu.db` 属本地私有输入，见 `PRIVATE-DATA.md`）| 混合：db 权威，TSV/JSON 可复算 |
-| `reference/` | **自研底层机器码权威参考**（[`DEVIANTS-MECHANICS-RESEARCH-20261127.md`](reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md)、[`PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md`](reference/PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md)、[`ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md`](reference/ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md) 与 `formats/dttune.md`）；历史外部 wiki 缓存置于私有区只做交叉核对 | ✅（自研规范）|
+| `formats/` | **MT Framework Switch (NX) 容器规范与跨引擎对称性研究**（[`GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md`](formats/GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md)、[`CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md`](formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md)、[`CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md`](formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md)）| ✅ |
+| `data/` | 已跟踪机读总账（[`engine-symbols-140.tsv`](data/engine-symbols-140.tsv) 435 条 v1.4.0 符号、`functions-retile.csv.gz`、`class-inventory.tsv`）与派生表（18 MB `mhgu.db` 属本地私有输入，见 `PRIVATE-DATA.md`）| 混合：自研总账与可复算表入库，db 私有 |
+| `reference/` | **自研底层机器码权威参考与格式规范**（[`ENGINE-SYSTEMS-AND-STRUCTS-20261201.md`](reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md)、[`ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md`](reference/ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md)、[`PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md`](reference/PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md)、[`DEVIANTS-MECHANICS-RESEARCH-20261127.md`](reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md)、[`reference/formats/nro.md`](reference/formats/nro.md) 与 [`reference/formats/dttune.md`](reference/formats/dttune.md)）；历史外部 wiki 缓存置于私有区只做交叉核对 | ✅（自研规范）|
+| `patches/` | **道具箱扩容补丁研究记录**（[`issue1-sort-rootcause-20261124.md`](patches/issue1-sort-rootcause-20261124.md) Issue #1 排序与第 30 页镜像根因、[`item-box-v7-plugin-spec.md`](patches/item-box-v7-plugin-spec.md) 历史 V7 插件设计）| ✅ |
+| `reports/` | 公开仓库只读合规与卫生审计报告（[`repo-review-mhgu.md`](reports/repo-review-mhgu.md)）| ✅ |
+| `PUBLISH-READINESS.md` | 发布就绪检查与现实状态勘误（[`PUBLISH-READINESS.md`](PUBLISH-READINESS.md)）| ✅ |
 | `history/` | 历史存档 | — |
-| `tools/`（仓库根） | 反汇编、清单、覆盖率流水线与 `audit/check.mjs` 等脚本 | ✅ |
-| `forge/`、`editor/`（仓库根） | 道具箱扩容实验（debug 端口 / box probe / v7 构建）与存档编辑器源码 | ✅ |
+| `patch/`（仓库根） | **玩家可用 V9 道具箱扩容补丁**（[`../patch/INSTALL.md`](../patch/INSTALL.md)、`1.4.0.pchtxt` 210 词完整版、`1.4.0-core-170w.pchtxt` 170 词核心稳定版）| ✅ |
+| `tools/`（仓库根） | 反汇编、洁净室格式/NRO/跨引擎工具、V9 补丁生成与仿真、覆盖率流水线与 `audit/check.mjs`（总索引见 [`../tools/README.md`](../tools/README.md)）| ✅ |
+| `forge/`、`editor/`（仓库根） | 道具箱扩容实验（debug 端口 / box probe / v7 构建）与网页存档编辑器源码（[`../editor/README.md`](../editor/README.md)）| ✅ |
 | `PRIVATE-DATA.md` | 不进本仓库的私有输入清单（镜像、存档快照、`mhgu.db`、wiki、第三方源码）及缺失后的后果 | — |
 
 ## save-layout/（权威）
@@ -63,6 +67,19 @@
 | `save-io/social-checksum.md` | 尾部无校验取证（扩回写窗的依据）|
 | `save-io/tail-containers.md` | 尾部 C0..C7 容器表（尺寸闭合 653,472B）|
 | `save-io/tail-dense-3783A.md` | 尾部 16B 网格与相位分析 |
+
+## formats/、reference/ 与 patches/（Wave 1–13 核心专题规范）
+| 文件 | 主题与对应工具 |
+|---|---|
+| [`reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md`](reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md) | **Wave 13 1.4.0 引擎符号与结构体总览**（33 单例、`uFestaEnemy`/`uPlayerQuest`/`sEquipBox` 偏移、4 处一手机器码勘误）；机读表 [`data/engine-symbols-140.tsv`](data/engine-symbols-140.tsv)（435 条），校验脚本 [`../tools/audit/verify-engine-symbols.mjs`](../tools/audit/verify-engine-symbols.mjs) |
+| [`reference/formats/nro.md`](reference/formats/nro.md) | **Wave 13 `NRO0`/`MOD0` 插件容器与 ARM32 挂钩安全规范**（ELF32 `PT_DYNAMIC`、4B `bx lr` / 尾跳桩与虚表槽覆写）；配套 [`../tools/mhgu/nro.mjs`](../tools/mhgu/nro.mjs) |
+| [`formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md`](formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md) | **Wave 13 MT Framework ↔ RE Engine 六大维度对称性研究**与 `GU -> RS -> GU` 实测基准；配套 [`../tools/mhgu/rise-to-gu.mjs`](../tools/mhgu/rise-to-gu.mjs) 与独立仓 [Twelve-eight/rise-to-gu](https://github.com/Twelve-eight/rise-to-gu) |
+| [`formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md`](formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md) | **Wave 11/13 `CTC\0` 布料物理链与 `SBC\xff` 碰撞网格规范**（含 `edge_flags` 四态与 `5.0 GU` 凹边阈值）；配套 [`../tools/mhgu/ctc-sbc.mjs`](../tools/mhgu/ctc-sbc.mjs) |
+| [`formats/GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md`](formats/GUI-AND-SOUND-MOTION-SEQUENCE-20261128.md) | **Wave 10 `rGUI` (`GUI\0`) 与 `rFestaSoundSequence` (`MSS\0`) 容器规范**；配套 [`../tools/mhgu/gui-mss.mjs`](../tools/mhgu/gui-mss.mjs) |
+| [`reference/ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md`](reference/ENGINE-SINGLETONS-PLAYER-AND-NRO-ABI-20261128.md) | **Wave 9 玩家/狩技内存布局与 NRO ABI 参考**（注：4 处单例/PLT 勘误以 `20261201` 总览为准） |
+| [`reference/PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md`](reference/PLAYER-WEAPONS-AND-LMT-EVENTS-20261128.md) | **Wave 1–6 全 15 类玩家武器与 `LMT +0x34` 四通道帧事件规格**；配套 [`../tools/mhgu/lmt.mjs`](../tools/mhgu/lmt.mjs)、[`../tools/mhgu/player-combat.mjs`](../tools/mhgu/player-combat.mjs) |
+| [`reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md`](reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md) | **三阶毒公式与七大二名核心战斗机制解码** |
+| [`patches/issue1-sort-rootcause-20261124.md`](patches/issue1-sort-rootcause-20261124.md) | **Issue #1 道具箱排序与第 30 页镜像根因分析**（V9 安装指南见 [`../patch/INSTALL.md`](../patch/INSTALL.md)） |
 
 ## 约定
 1. **偏移坐标**：`char_off` = `.hnt` 块内偏移（块 1,177,760B）；`file_off = hunterAdds[i] + char_off`，`hunterAdds=[1625244, 2803040, 3980836]`；`vaddr` 对应 `flat_off = vaddr + 0x100`。

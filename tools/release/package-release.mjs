@@ -112,6 +112,7 @@ fs.writeFileSync(path.join(OUT, "mhgu-save-editor.zip"), editorZip);
 const patchFiles = [
   "patch/INSTALL.md",
   "patch/1.4.0.pchtxt",
+  "patch/1.4.0-core-170w.pchtxt",
   "patch/experimental-v8/1.4.0.pchtxt",
   "tools/migrate-save.html",
   "tools/migrate-save-v7.mjs",

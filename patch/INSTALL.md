@@ -28,8 +28,8 @@
 2. **确认游戏版本**：必须为 **v1.4.0，Build ID `FB08F1D20FD1204FE7070672777F869B`**。
 3. **只启用一份 V9 补丁（清除所有旧 V7/V8）**：
    右键 MHGU → `Open Mod Data Location`，**先删除或停用任何旧版 ItemBox V1–V8 补丁**（同时启用两份补丁会导致偏移互相覆盖、第 24–30 页镜像第 1–7 页或崩溃），再放置 **以下二选一**（切勿同时放入）：
-   - 完整版（210 词，全 4 模式第 2 页 `15:/16:` 置灰）：`patch/1.4.0.pchtxt`
-   - 核心稳定版（170 词，Yuzu 1734 实机已验证 `[C]`）：`patch/1.4.0-core-170w.pchtxt`（放入 `exefs/` 时文件名可保留 `.pchtxt`，如 `1.4.0.pchtxt`）
+   - 完整版（210 词，全 4 模式第 2 页 `15:/16:` 置灰）：`1.4.0.pchtxt`（仓库内位于 `patch/1.4.0.pchtxt`）
+   - 核心稳定版（170 词，Yuzu 1734 实机已验证 `[C]`）：`1.4.0-core-170w.pchtxt`（仓库内位于 `patch/1.4.0-core-170w.pchtxt`；放入 `exefs/` 时文件名可保留 `.pchtxt`，如 `1.4.0.pchtxt`）
 
    ```text
    <Mod数据目录>/ItemBoxV9/exefs/1.4.0.pchtxt

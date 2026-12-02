@@ -2,17 +2,25 @@
 
 用途：把"已有什么、离公开发布还差什么、哪些只能由用户做"写成一张可执行的表。状态分三档：**已具备 / 待补（我能做）/ 需用户**。
 
-## 零、发布状态（2026-11-04 核实，改写了整个前提）
+## 零、发布状态（2026-11-04 核实；**2026-12-02 现实状态勘误**）
 
-**2026-11-04 更新：已推送。** `origin/master` = 当前工作树，公开树 664 个文件，不含镜像/数据库/存档/vendor，`LICENSE` 为 MIT。以下"已公开 / 未推送"的统计是推送前的快照，保留作为记录。
+> **2026-12-02 现实状态勘误（对齐 [docs/reports/repo-review-mhgu.md](reports/repo-review-mhgu.md) F1 / F4）**：
+> 1. 下文 2026-11-04 段落中“未推送的 242 个提交”是推送前快照，**现已过时**——包括 `f16e75f`..`cf03eeb` 在内的提交均已推上公开 `origin/master`；请随时以 `git rev-list --count origin/master..HEAD` 核对当前领先提交数。
+> 2. 下文依据 `git ls-tree -r origin/master` 仅证明了**当前分支树**不含 `tools/mhgu/vendor/`（`cf03eeb` 已移出索引并入 `.gitignore`）；**但 `f16e75f`..`cf03eeb` 历史提交中的 101 个 MIT 第三方音频依赖文件已随 2026-11-04 推送进入公开历史**（详见 [tools/mhgu/VENDOR-NOTICE.md](../tools/mhgu/VENDOR-NOTICE.md)）。这不构成 MIT 许可违约，但若需从公开历史彻底移除须先 `git bundle` 备份再执行 `git filter-repo` 历史重写并强推。
+> 3. 原 2026-11-04 实机记录之后，道具箱扩容 V9 170 词核心稳定版已由用户在 Yuzu 1734 完成满箱 `3,000/3,000` 槽实机验收 `[C]`，210 词 `+40` 词视觉置灰与 Eden / Switch 实机仍标 `[U]`；Wave 1–13 洁净室工具与 435 项符号总账已入库（见仓库根 [README.md](../README.md) 与 [CHANGELOG.md](../CHANGELOG.md)）。
+> 4. 下文第 48–49 行 2026-11-04 快照所述 `node tools/audit/check.mjs` 已扩展至 14 道（12+2）门禁：其中 Gate 6（`verify-evidence.mjs`）、Gate 13（`fn-body.mjs`）、Gate 14（`literal-counts-check.mjs`）需 `main.140.flat.bin` 镜像，Gate 12 缺 `docs/data/mhgu.db` 时打印 skipped，其余 10 道门禁（含已改用 `import.meta.url` 动态定位仓库根的 Gate 4/5/7 与 `recompute.mjs`）可在任意外部克隆路径无镜像运行；其余早期离线探索脚本（`tools/mhgu/coverage/` 下历史重建脚本）需镜像并含早期工作路径常量。
 
-**仓库已经是公开的。** `curl` `https://github.com/Twelve-eight/MHGU` 返回 200，页面标题为 "MHGU (Switch 1.4.0) reverse-engineering notes, tools, save layout, patches"。`origin/master` = `f199842`（2026-10-29/30），本地领先 **242 个提交未推送**。
+以下为 **2026-11-04 原始发布检查快照**（保留供溯源）：
 
-已推送的树里**没有**：`main.140.flat.bin`、`docs/data/mhgu.db`、`save-snapshots/`、`tools/mhgu/vendor/`（`git ls-tree -r origin/master` 逐项为空）。所以"把不该发的发出去"这件事，就这几类而言没有发生。
+**2026-11-04 更新：已推送。** `origin/master` = 当日工作树，公开树 664 个文件，当前树不含镜像/数据库/存档/vendor，`LICENSE` 为 MIT。
 
-**已经公开的问题**：`DEVELOP.md`（在 `origin/master` 里）第 10 行写着 `I:\BaiduNetdiskDownload\…xci` 的下载路径，第 12 行写着 yuzu 用户目录 id `85A7D07F6ED7C1D6F6045DE67FE969F1`。这类内容无法通过改 HEAD 撤回，只能改为占位符并记录"历史提交仍含此内容"。
+**仓库已经是公开的。** `https://github.com/Twelve-eight/MHGU` 在 2026-11-04 推送前位于 `f199842`（2026-10-29/30），当时本地领先 **242 个提交**（已于当日推送）。
 
-**未推送的 242 个提交里有** `tools/mhgu/vendor/` 的 101 个 MIT 文件（`VENDOR-NOTICE.md` 自己记了这件事）。MIT 允许再分发，但项目口径是"公开仓只放自己的东西"，所以推送前二选一：加 `NOTICE` 保留署名，或 `git filter-repo` 清历史（**必须先 `git bundle` 备份**）。
+已推送的**当前树**里**没有**：`main.140.flat.bin`、`docs/data/mhgu.db`、`save-snapshots/`、`tools/mhgu/vendor/`（`git ls-tree -r origin/master` 逐项为空；其中前 3 类也从未进入过提交历史，但 `tools/mhgu/vendor/` 历史提交已公开，见上方 2026-12-02 勘误）。
+
+**历史提交中已公开的问题**：早期 `DEVELOP.md` 曾记录本机下载路径（`<已脱敏本地下载路径>`）与模拟器用户目录 ID（`<已脱敏 yuzu 用户目录 ID>`），`HEAD` 已改为占位符，但历史提交无法通过改 `HEAD` 撤回。
+
+**关于 `tools/mhgu/vendor/` 的 101 个 MIT 文件**（已入公开历史，详见 [VENDOR-NOTICE.md](../tools/mhgu/VENDOR-NOTICE.md)）：MIT 允许保留署名再分发；若按“公开仓历史仅留自创产物”口径彻底剔除，须先 `git bundle` 备份再 `git filter-repo` 重写历史并强推。
 
 
 
@@ -43,7 +51,7 @@
 
 ## 三、只能由用户做的（需实机/录像）
 
-**2026-11-04 06:39–06:56 实机窗口的结果**：导出 exe 两次启动都到标题，帧率 45–97 fps；两次启动/退出后四个存档逐字节未变（`Lay1nn_HR198.hnt` = `69392be8…42e5e2`）。**但没有到达存档选择画面**——把 `qt-config.ini` 的 `keyboard_enabled` 改为 `true` 后，`C`(=A) 仍无法把 "PRESS A" 推进到主菜单，每次按 A 都重播片头。所以下面 U1/U3 仍然只能由你手点。
+**2026-11-04 06:39–06:56 实机窗口的结果**：导出 exe 两次启动都到标题，帧率 45–97 fps；两次启动/退出后四个存档逐字节未变（`<sample_HR198>.hnt` = `69392be8…42e5e2`）。**但没有到达存档选择画面**——把 `qt-config.ini` 的 `keyboard_enabled` 改为 `true` 后，`C`(=A) 仍无法把 "PRESS A" 推进到主菜单，每次按 A 都重播片头。所以下面 U1/U3 仍然只能由你手点。
 
 | 编号 | 事项 | 为什么只能你做 | 产出 |
 |---|---|---|---|

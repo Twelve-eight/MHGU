@@ -11,12 +11,12 @@ offsets (vaddr+0x100), no offset_shift"). Example: pchtxt `00199004` is vaddr
 
 Sources read for this document:
 
-- `G:/omp works/MHGU/patch/1.4.0.pchtxt` (123 lines).
-- `G:/omp works/MHGU/tools/build-v7-final.mjs`, `tools/v7-shift-65.json` (per-line intent).
-- `G:/omp works/MHGU/DEVELOP.md`, `DEVLOG.md`, `docs/analysis/**`,
-  `.tmp/reports-mhgu/{preset-deadzone,ui-page-bound,recovery-report,equip-box}.md`
+- `patch/1.4.0.pchtxt` (123 lines).
+- `tools/build-v7-final.mjs`, `tools/v7-shift-65.json` (per-line intent).
+- `DEVELOP.md`, `DEVLOG.md`, `docs/analysis/**`,
+  local archive notes (`preset-deadzone`, `ui-page-bound`, `recovery-report`, `equip-box`)
   (site semantics and original instruction words).
-- SUYU-GURecomp sources/docs under `G:/omp works/.tmp/ext/SUYU-GURecomp/` (facts only).
+- SUYU-GURecomp upstream sources/docs (facts only).
 
 ---
 
