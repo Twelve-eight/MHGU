@@ -37,6 +37,7 @@
   ```
 
 - **验证与边界**：210 词完整版已通过真实 ARM32 指令仿真（[tools/verify-v9-patch.mjs](tools/verify-v9-patch.mjs) 离线仿真 **`11/11 PASS`** `[B]`，缺私有 `system_CLEAN` 快照时输出 `10/11 passed, 1 skipped`，含全部 6 处个人组合循环、`0x72874C`/`0x3E9500`/`0x5530B8` 6 向与解码负测）；170 词核心版已由用户在 **Yuzu 1734 实机完成全流程验证 `[C]`**（满箱 `3,000 / 3,000` 格排序/任务结算/保存读档与 `< 1/2 >..< 2/2 >` 光标锁止正常，实机写出存档 `ghost=0, oob=0, zero=0`、`V9=14/14`）；新增 `+40` 词 Mode 0/1 第 2 页视觉置灰复测及 Eden / Switch 实机仍标 `[U]`，**请务必保留原版备份**；完整安装步骤与残余边界见 [patch/INSTALL.md](patch/INSTALL.md)。
+- **已知 Mod 冲突**：**不可与 `MHGU Definitive Edition` 同时启用**（或其他替换 `0x199AE4` 排序入口、或按原版 `2,300` 槽 / `0x17CF` 24 组预设偏移改写 `system` 存档的 ExeFS/IPS/NRO Mod），否则会触发每次排序删 7 页及存读档静默损坏第 24–30 页与个人组合；详细原因与处置见 [patch/INSTALL.md](patch/INSTALL.md)。
 
 ### 2. 跨平台网页存档编辑器
 
