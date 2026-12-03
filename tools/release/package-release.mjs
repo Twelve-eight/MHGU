@@ -61,7 +61,7 @@ function zip(files) {
 
 function unzipToDir(zipBuf, destDir) {
   let off = 0;
-  let count = 0;
+  const names = [];
   while (off + 4 <= zipBuf.length && zipBuf.readUInt32LE(off) === 0x04034b50) {
     const method = zipBuf.readUInt16LE(off + 8);
     const expectCrc = zipBuf.readUInt32LE(off + 14);
@@ -85,13 +85,22 @@ function unzipToDir(zipBuf, destDir) {
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, rawData);
     off = dataStart + compSize;
-    count++;
+    names.push(relName);
   }
-  return count;
+  return { count: names.length, names };
 }
 
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel));
+const TEXT_EXTS = new Set([".md", ".mjs", ".html", ".css", ".json", ".pchtxt"]);
+function readNormalized(rel) {
+  const buf = fs.readFileSync(path.join(ROOT, rel));
+  const base = path.basename(rel);
+  const ext = path.extname(rel).toLowerCase();
+  if (base === "LICENSE" || TEXT_EXTS.has(ext)) {
+    return Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+  }
+  return buf;
+}
 
 // --- package 1: the save editor -------------------------------------------------------------------------------
 const editorFiles = [
@@ -105,26 +114,25 @@ const editorFiles = [
   "LICENSE",
 ];
 for (const f of editorFiles) if (!fs.existsSync(path.join(ROOT, f))) { console.error("missing", f); process.exit(2); }
-const editorZip = zip(editorFiles.map((f) => [f.replace(/^editor\//, ""), read(f)]));
+const editorZip = zip(editorFiles.map((f) => [f.replace(/^editor\//, ""), readNormalized(f)]));
 fs.writeFileSync(path.join(OUT, "mhgu-save-editor.zip"), editorZip);
 
 // --- package 2: the item-box patch (V9 3000-slot + zero-CLI migrator) ----------------------------------------
 const patchFiles = [
-  "patch/INSTALL.md",
-  "patch/1.4.0.pchtxt",
-  "patch/1.4.0-core-170w.pchtxt",
-  "patch/experimental-v8/1.4.0.pchtxt",
-  "tools/migrate-save.html",
-  "tools/migrate-save-v7.mjs",
-  "editor/core/container.mjs",
-  "editor/core/header.mjs",
-  "editor/core/items.mjs",
-  "docs/patches/item-box-v7-plugin-spec.md",
-  "docs/patches/issue1-sort-rootcause-20261124.md",
-  "LICENSE",
+  ["INSTALL.md", "patch/INSTALL.md"],
+  ["ItemBoxV9/exefs/1.4.0.pchtxt", "patch/1.4.0-core-170w.pchtxt"],
+  ["optional-210w-full/1.4.0.pchtxt", "patch/1.4.0.pchtxt"],
+  ["tools/migrate-save.html", "tools/migrate-save.html"],
+  ["tools/migrate-save-v7.mjs", "tools/migrate-save-v7.mjs"],
+  ["editor/core/container.mjs", "editor/core/container.mjs"],
+  ["editor/core/header.mjs", "editor/core/header.mjs"],
+  ["editor/core/items.mjs", "editor/core/items.mjs"],
+  ["docs/patches/item-box-v7-plugin-spec.md", "docs/patches/item-box-v7-plugin-spec.md"],
+  ["docs/patches/issue1-sort-rootcause-20261124.md", "docs/patches/issue1-sort-rootcause-20261124.md"],
+  ["LICENSE", "LICENSE"],
 ];
-for (const f of patchFiles) if (!fs.existsSync(path.join(ROOT, f))) { console.error("missing", f); process.exit(2); }
-const patchZip = zip(patchFiles.map((f) => [f.replace(/^patch\//, ""), read(f)]));
+for (const [, repoPath] of patchFiles) if (!fs.existsSync(path.join(ROOT, repoPath))) { console.error("missing", repoPath); process.exit(2); }
+const patchZip = zip(patchFiles.map(([zipPath, repoPath]) => [zipPath, readNormalized(repoPath)]));
 fs.writeFileSync(path.join(OUT, "mhgu-item-box-v9.zip"), patchZip);
 
 // --- isolated unpack smoke test (proves packaged archives are self-contained!) ---------------------------------
@@ -132,12 +140,38 @@ const smokeRoot = path.join(OUT, `.smoke-unpack-${process.pid}`);
 try {
   const patchDir = path.join(smokeRoot, "patch");
   const editorDir = path.join(smokeRoot, "editor");
-  const patchCount = unzipToDir(patchZip, patchDir);
-  const editorCount = unzipToDir(editorZip, editorDir);
-  if (patchCount !== patchFiles.length) throw new Error(`patch zip entry count mismatch: ${patchCount} != ${patchFiles.length}`);
-  if (editorCount !== editorFiles.length) throw new Error(`editor zip entry count mismatch: ${editorCount} != ${editorFiles.length}`);
+  const patchUnpacked = unzipToDir(patchZip, patchDir);
+  const editorUnpacked = unzipToDir(editorZip, editorDir);
+  if (patchUnpacked.count !== patchFiles.length) throw new Error(`patch zip entry count mismatch: ${patchUnpacked.count} != ${patchFiles.length}`);
+  if (editorUnpacked.count !== editorFiles.length) throw new Error(`editor zip entry count mismatch: ${editorUnpacked.count} != ${editorFiles.length}`);
+
+  const packed170 = fs.readFileSync(path.join(patchDir, "ItemBoxV9/exefs/1.4.0.pchtxt"));
+  const expected170 = readNormalized("patch/1.4.0-core-170w.pchtxt");
+  if (!packed170.equals(expected170)) {
+    throw new Error("smoke test failed: ItemBoxV9/exefs/1.4.0.pchtxt does not match normalized patch/1.4.0-core-170w.pchtxt");
+  }
+  const packed210 = fs.readFileSync(path.join(patchDir, "optional-210w-full/1.4.0.pchtxt"));
+  const expected210 = readNormalized("patch/1.4.0.pchtxt");
+  if (!packed210.equals(expected210)) {
+    throw new Error("smoke test failed: optional-210w-full/1.4.0.pchtxt does not match normalized patch/1.4.0.pchtxt");
+  }
+  if (patchUnpacked.names.some((n) => n.includes("experimental-v8"))) {
+    throw new Error("smoke test failed: experimental-v8 entry must not be present in player patch zip");
+  }
+  const crlf = Buffer.from("\r\n");
+  for (const [label, dir] of [["patch", patchDir], ["editor", editorDir]]) {
+    const lic = fs.readFileSync(path.join(dir, "LICENSE"));
+    if (lic.includes(crlf)) {
+      throw new Error(`smoke test failed: CRLF bytes found in ${label} LICENSE`);
+    }
+  }
+
   execFileSync(process.execPath, ["tools/migrate-save-v7.mjs", "--selftest"], { cwd: patchDir, stdio: "pipe" });
-  execFileSync(process.execPath, ["--test", "test/core-safety.mjs"], { cwd: editorDir, stdio: "pipe" });
+  execFileSync(
+    process.execPath,
+    ["--test", "test/core-safety.mjs", "test/file-selection.mjs", "test/name-input.mjs", "test/serve.mjs"],
+    { cwd: editorDir, stdio: "pipe" },
+  );
 } finally {
   fs.rmSync(smokeRoot, { recursive: true, force: true });
 }

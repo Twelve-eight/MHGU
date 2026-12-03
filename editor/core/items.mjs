@@ -230,6 +230,85 @@ export function clearInvalidItemSlots(view, layout) {
   return n;
 }
 
+/**
+ * Read-only secondary heuristic check for layout-mismatch risk (e.g. a vanilla 2300-slot save
+ * opened as V7/V9, or a V9 save opened as legacy). Validates `chosenLayout` strictly via
+ * `itemBoxInfo` and NEVER guesses or overrides `chosenLayout` for read/write APIs.
+ * @param {{u8: Uint8Array, base: number}} view
+ * @param {"legacy"|"v7"|"v9"} chosenLayout explicit layout chosen by the caller
+ * @returns {{
+ *   chosenLayout: "legacy"|"v7"|"v9",
+ *   suspicious: boolean,
+ *   reasons: string[],
+ *   presetMatches: {
+ *     legacy: { validNames: number, nonZeroRecords: number },
+ *     v7: { validNames: number, nonZeroRecords: number },
+ *     v9: { validNames: number, nonZeroRecords: number }
+ *   },
+ *   invalidInBase: number,
+ *   invalidInExtended: number,
+ *   invalidTotal: number
+ * }}
+ */
+export function diagnoseLayoutRisk(view, chosenLayout) {
+  const info = itemBoxInfo(chosenLayout);
+  const u8 = viewBytes(view);
+  checkField(u8, view.base, ITEM_BOX_BASE, POUCH_BASE - ITEM_BOX_BASE);
+
+  const presetMatches = {
+    legacy: inspectPresetsAt(u8, view.base, ITEM_BOX_LAYOUTS.legacy.presetStart, ITEM_BOX_LAYOUTS.legacy.presetCount),
+    v7: inspectPresetsAt(u8, view.base, ITEM_BOX_LAYOUTS.v7.presetStart, ITEM_BOX_LAYOUTS.v7.presetCount),
+    v9: inspectPresetsAt(u8, view.base, ITEM_BOX_LAYOUTS.v9.presetStart, ITEM_BOX_LAYOUTS.v9.presetCount),
+  };
+
+  const box = readItemBox(view, chosenLayout);
+  const baseCount = ITEM_BOX_LAYOUTS.legacy.slotCount;
+  let invalidInBase = 0;
+  let invalidInExtended = 0;
+  for (let i = 0; i < box.length; i++) {
+    if (!box[i].valid) {
+      if (i < baseCount) invalidInBase++;
+      else invalidInExtended++;
+    }
+  }
+  const invalidTotal = invalidInBase + invalidInExtended;
+
+  const reasons = [];
+  const chosenNames = presetMatches[chosenLayout].validNames;
+  for (const other of ["legacy", "v7", "v9"]) {
+    if (other === chosenLayout) continue;
+    const otherNames = presetMatches[other].validNames;
+    if ((otherNames > 0 && chosenNames === 0) || otherNames > chosenNames) {
+      reasons.push(
+        `布局 ${other}（@${ITEM_BOX_LAYOUTS[other].presetStart}）检测到 ${otherNames} 组有效 UTF-8 道具预设名，` +
+          `高于当前所选布局 ${chosenLayout}（@${info.presetStart}，${chosenNames} 组）。`,
+      );
+    }
+  }
+
+  if (
+    (chosenLayout === "v7" || chosenLayout === "v9") &&
+    (invalidInExtended >= 5 ||
+      (invalidInExtended > 0 && presetMatches.legacy.nonZeroRecords > 0 && chosenNames === 0))
+  ) {
+    reasons.push(
+      `第 24 页及之后（槽 2300..${info.slotCount - 1}）检测到 ${invalidInExtended} 个无效槽位` +
+        `（legacy@6095 非零预设记录 ${presetMatches.legacy.nonZeroRecords} 组，当前布局有效预设名 ${chosenNames} 组），` +
+        `疑似原版 2300 槽存档被误按 ${chosenLayout} 布局打开（原版预设字节会被解码为扩展页槽位）。`,
+    );
+  }
+
+  return {
+    chosenLayout,
+    suspicious: reasons.length > 0,
+    reasons,
+    presetMatches,
+    invalidInBase,
+    invalidInExtended,
+    invalidTotal,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Codec internals (shared by the item box and the pouch, BOX-04 / POUCH-02)
 // ---------------------------------------------------------------------------
@@ -884,6 +963,52 @@ export const PALICO_RECORD_SIZE = 36;
 const utf8Encoder = new TextEncoder();
 // ignoreBOM: keep a leading U+FEFF in the name instead of silently dropping it.
 const utf8Decoder = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
+const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function isValidPresetNameBytes(nf) {
+  const nul = nf.indexOf(0);
+  if (nul === 0) return null;
+  if (nul > 0) {
+    for (let i = nul; i < nf.length; i++) {
+      if (nf[i] !== 0) return null;
+    }
+  }
+  const raw = nul < 0 ? nf : nf.subarray(0, nul);
+  let text;
+  try {
+    text = strictUtf8Decoder.decode(raw);
+  } catch {
+    return null;
+  }
+  if (text.trim().length === 0) return null;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp < 0x20 || cp === 0x7f || (cp >= 0x80 && cp <= 0x9f) || cp === 0xfffd) {
+      return null;
+    }
+  }
+  return text;
+}
+
+function inspectPresetsAt(u8, base, presetStart, presetCount) {
+  let validNames = 0;
+  let nonZeroRecords = 0;
+  for (let p = 0; p < presetCount; p++) {
+    const at = base + presetStart + p * ITEM_PRESET_RECORD_SIZE;
+    let hasNz = false;
+    for (let k = 0; k < ITEM_PRESET_RECORD_SIZE; k++) {
+      if (u8[at + k] !== 0) {
+        hasNz = true;
+        break;
+      }
+    }
+    if (hasNz) nonZeroRecords++;
+    if (isValidPresetNameBytes(u8.subarray(at, at + ITEM_PRESET_NAME_SIZE)) !== null) {
+      validNames++;
+    }
+  }
+  return { validNames, nonZeroRecords };
+}
 
 function viewBytes(view) {
   if (

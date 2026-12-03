@@ -4,6 +4,16 @@
 
 ---
 
+## [9.0.2] - 2026-12-03
+
+- **开箱即用玩家发布包与跨平台可复现 LF 打包**：[tools/release/package-release.mjs](tools/release/package-release.mjs) 对全部文本条目统一做 `\r\n -> \n` 归一化以确保 Windows/Linux 产包与 SHA-256 逐字节一致；`mhgu-item-box-v9.zip` 改用开箱即用目录结构：
+  - `ItemBoxV9/exefs/1.4.0.pchtxt`（默认 170 词核心稳定版，`patch/1.4.0-core-170w.pchtxt`，Yuzu 1734 实机验证 `[C]`，直接复制 `ItemBoxV9` 文件夹到 Mod 目录即可）；
+  - `optional-210w-full/1.4.0.pchtxt`（可选 210 词完整版，`patch/1.4.0.pchtxt`，位于 `exefs/` 之外防误叠加，实现 Mode 0–3 全 4 种道具个人组合第 2 页 `15:/16:` 置灰，`Arm32Sim` 离线仿真 `[B]`，实机视觉 `[U]`）；
+  - 从玩家发布包中移除 `experimental-v8`（Git 仓库内 `patch/experimental-v8/` 保留归档）；隔离解包冒烟自测新增 `.pchtxt` 内容比对、零 `experimental-v8`、零 `LICENSE` CRLF 与全部 4 组公开编辑器单测。
+- **网页存档编辑器布局失配二次防护**：[editor/core/items.mjs](editor/core/items.mjs) 新增只读 `diagnoseLayoutRisk(view, chosenLayout)`（严格要求显式布局、绝不自动猜测）；[editor/ui/index.html](editor/ui/index.html) 与 [editor/ui/app.mjs](editor/ui/app.mjs) 新增 `#layout-warning` 高风险告警与 `#confirm-layout-risk` 显式确认框（载档/切槽/切布局自动重置），在疑似选错布局且未确认时强制拦截「清除无效槽」与第 24 页及之后（`index >= 2300`）写入，并在下载提示与状态栏显式标出当前布局；公开离线编辑器测试由 `15/15` 扩充至 `16/16`（与依赖私有 `save-snapshots/` 的 `15,984` 项 `roundtrip.mjs` 离线快照检查清晰区分）。
+- **进游戏 10 秒自检与疑似无 Mod 污染 V9 告警**：[patch/INSTALL.md](patch/INSTALL.md) 新增步骤 5（10 秒自检：道具箱 30 页 + 个人组合 `< 1/2 >..< 2/2 >` 14 组，不对立刻不存档退出）、`eden_log.txt` 精确 Ctrl+F 排查关键字与「一个 Mod 文件夹 = 一份 `.pchtxt`」切换规则；[tools/migrate-save-v7.mjs](tools/migrate-save-v7.mjs) 与 [tools/migrate-save.html](tools/migrate-save.html) 同构新增 V9 38 字节零尾与扩展页异常检测（`possibleVanillaTouchedV9`）及红色危险告警横幅（提示迁移/降级均无法保证修复，仅迁移前原版备份能保证恢复），并补齐 CLI/HTML 双端自测。
+- **溯源核验、口径澄清与可选 RomFS 显式 `SKIP`**：在 [DEVLOG.md](DEVLOG.md) 追加 170w Yuzu 1734 实机日志 SHA-256 逐行核验记录与 Eden `ips_layer.cpp` 解析边界勘误；统一全仓为 `Mode 0–3`（4 种个人组合模式）；同步将缺失可选 RomFS 的显式 `SKIP` 计数接入 [tools/mhgu/ctc-sbc.selftest.mjs](tools/mhgu/ctc-sbc.selftest.mjs) 与 [tools/mhgu/gui-mss.selftest.mjs](tools/mhgu/gui-mss.selftest.mjs)。
+
 ## 2026-12-02 — Item Box V9 Eden Compatibility, Preset Guard & Release Readiness
 
 - **Eden / Yuzu / Suyu 全版本 `.pchtxt` 兼容加固**：[tools/build-v9-patch.mjs](tools/build-v9-patch.mjs) 默认同时生成两份纯指令格式补丁（零 `#` 注释、零尾随空格、零行内 `//`）：

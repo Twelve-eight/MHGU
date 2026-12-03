@@ -6,7 +6,7 @@
 
 | 角色 / Audience | 目标入口 / Entry Point | 一句话上手 / How to Start |
 |---|---|---|
-| **玩家 / Players (V9 30-Page Item Box)** | **[GitHub Releases](https://github.com/Twelve-eight/MHGU/releases)** · [patch/INSTALL.md](patch/INSTALL.md) · [tools/migrate-save.html](tools/migrate-save.html) | **Players**: Download the V9 archive from [Releases](https://github.com/Twelve-eight/MHGU/releases), back up your vanilla `system` save, install **one** `.pchtxt` (`1.4.0.pchtxt` 210w full or `1.4.0-core-170w.pchtxt` 170w Yuzu-verified core; remove old V1–V8), then double-click `tools/migrate-save.html` (no Node.js / no CLI) to migrate `system` before launching. <br>**玩家**：前往 [GitHub Releases](https://github.com/Twelve-eight/MHGU/releases) 下载 V9 打包文件（或直接从仓库获取），先备份原版 `system`，仅启用一份补丁，双击 `tools/migrate-save.html` 一键迁移后再进游戏。 |
+| **玩家 / Players (V9 30-Page Item Box)** | **[GitHub Releases](https://github.com/Twelve-eight/MHGU/releases)** · [patch/INSTALL.md](patch/INSTALL.md) · [tools/migrate-save.html](tools/migrate-save.html) | **Players**: Download the V9 archive from [Releases](https://github.com/Twelve-eight/MHGU/releases), back up your vanilla `system` save, drop `ItemBoxV9/` (`ItemBoxV9/exefs/1.4.0.pchtxt`, Yuzu-verified 170w core `[C]`; optional 210w full is in `optional-210w-full/1.4.0.pchtxt`; one folder = one `.pchtxt`; remove old V1–V8), double-click `tools/migrate-save.html` (no Node.js / no CLI) to migrate `system`, and run the 10-second in-game check (30 pages + 14 Item Sets; quit without saving if mismatched). <br>**玩家**：前往 [GitHub Releases](https://github.com/Twelve-eight/MHGU/releases) 下载 V9 发布包，先备份原版 `system`，直接复制 `ItemBoxV9/` 到 Mod 目录（仅启用一份 `.pchtxt`），双击 `tools/migrate-save.html` 一键迁移，进游戏后先做 10 秒自检（30 页道具箱 + 14 组个人组合）。 |
 | **玩家 / Players (Save Editor & Wiki)** | [editor/README.md](editor/README.md) · [docs/wiki/README.md](docs/wiki/README.md) | 零依赖本地网页存档编辑器（`legacy`/`v7`/`v9` 布局）；46 篇实证怪物/武器/任务百科。 |
 | **开发者 / Developers (Clean-Room Tools)** | [tools/README.md](tools/README.md) · [docs/README.md](docs/README.md) · [CHANGELOG.md](CHANGELOG.md) | **Zero-image self-tests**: Wave 1–13 MIT tools (`arc`, `lmt`, `player-combat`, `gui-mss`, `ctc-sbc`, `arm32-static-index`, `rise-to-gu`, `nro`, `mod-diff`) & `verify-engine-symbols.mjs --selftest` run offline with no game binary; standalone bidirectional toolkit: [Twelve-eight/rise-to-gu](https://github.com/Twelve-eight/rise-to-gu). |
 | **研究者 / Researchers (Coverage & Symbols)** | [METER.md](docs/analysis/code/coverage/METER.md) · [engine-symbols-140.tsv](docs/data/engine-symbols-140.tsv) | **Zero-image coverage recomputation**: `node tools/mhgu/coverage/canonical-metric.mjs` (`58.0%`) & `independent-coverage.mjs` (`66.2%` insns / `53.5%` fns); `435`-symbol v1.4.0 ledger ([ENGINE-SYSTEMS-AND-STRUCTS-20261201.md](docs/reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md)). |
@@ -19,18 +19,18 @@
 
 ### 1. 道具箱扩容补丁 V9（30 满页 / 3,000 槽）
 
-- **打包下载（推荐玩家）**：前往 **[GitHub Releases](https://github.com/Twelve-eight/MHGU/releases)** 直接下载 V9 发布包（内含补丁、零命令行迁移页与安装说明，无需克隆仓库）。
-- **补丁入口（二选一，严禁叠加）**：
-  - [patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（V9 完整版，210 行 ARM32 补丁，全 4 模式第 2 页 `15:/16:` 置灰；`+40` 词 Mode 0/1 置灰经 `Arm32Sim` 离线仿真通过 `[B]`、实机视觉 `[U]`）；
-  - [patch/1.4.0-core-170w.pchtxt](patch/1.4.0-core-170w.pchtxt)（V9 核心稳定版，170 行 ARM32 补丁，Yuzu 1734 实机全流程验证 `[C]`，Eden 排障优先推荐）；
-  - 旧 V8 归档于 [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)，严禁叠加启用；两份 V9 补丁均按全版本 Eden/Yuzu/Suyu 兼容纯指令格式生成（无 `#`、无尾随空格与行内 `//`）。
+- **打包下载（推荐玩家）**：前往 **[GitHub Releases](https://github.com/Twelve-eight/MHGU/releases)** 直接下载开箱即用的 `mhgu-item-box-v9.zip`（含可直接复制的 `ItemBoxV9/exefs/1.4.0.pchtxt`、独立目录 `optional-210w-full/1.4.0.pchtxt`、零命令行迁移页与安装说明；旧 V8 已从玩家发布包移除，仅留存于仓库）。
+- **补丁入口（二选一，一个 Mod 文件夹 = 一份 `.pchtxt`，严禁叠加）**：
+  - [patch/1.4.0-core-170w.pchtxt](patch/1.4.0-core-170w.pchtxt)（发布包默认 `ItemBoxV9/exefs/1.4.0.pchtxt`：V9 核心稳定版，170 行 ARM32 补丁，Yuzu 1734 实机全流程验证 `[C]`，开箱即用与 Eden 排障优先推荐）；
+  - [patch/1.4.0.pchtxt](patch/1.4.0.pchtxt)（发布包可选 `optional-210w-full/1.4.0.pchtxt`：V9 完整版，210 行 ARM32 补丁，Mode 0–3 全 4 种个人组合第 2 页 `15:/16:` 置灰；`+40` 词 Mode 0/1 置灰经 `Arm32Sim` 离线仿真通过 `[B]`、实机视觉 `[U]`）；
+  - 旧 V8 归档于仓库 [patch/experimental-v8/1.4.0.pchtxt](patch/experimental-v8/1.4.0.pchtxt)（不打入玩家 zip），严禁叠加启用；两份 V9 补丁均按全版本 Eden/Yuzu/Suyu 兼容纯指令格式生成（无 `#`、无尾随空格与行内 `//`）。
 - **核心改动**：将原版 `2,300` 格（23 页，`0x8FC`）道具箱扩容至 **整 30 页 `3,000` 格（`0xBB8`）**、道具预设由 24 组调整为 14 组。V9 彻底解决了 Issue #1 的全部底层根因：
   - `3000 = 30 × 100` 满页对齐，根治 V7/V8 第 30 页末 8 格（`A[2992..2999]`）物理重叠 `B[0..7]` 的镜像 Bug；
   - `A/B/C/D` 全部扩至 `3,000` 条（对象长 `0x90F8`），彻底消除 V7 `R2` 写穿 `heap_ptr` 与预设区；
   - 修补任务报酬结算界面（`0x667DC0..0x66A278`）23 处遗漏的 `0x23F0 → 0x2EE0` 道具箱快照；
   - 排序累加守卫（`v0x199bb8..0x199be8`，pch 偏移 `0x199cb8..0x199ce8`）拦截 `id == 0`、`id >= 2991`、`count <= 0` 并钳位 `count <= 99`，数学上保证排序输出不超过 `3,000` 堆叠；
-  - 道具个人组合 UI 收口至 14 组（`v0x714a5c` 上限 `24 → 14` 显示 `< 1/2 >..< 2/2 >`，全 4 模式共 6 处列表循环统一将第 2 页 `15:/16:` 置灰不可选，空指针预览清零防复用第 1 套，装备 40 组合与随从猫 24 组合零触碰）。
-- **零命令行浏览器一键迁移工具（推荐）**：直接用原版存档加载 V9 后点 Sort 会把旧预设区解码为第 24–30 页幻影道具；同时迁移会**永久丢弃原版第 15–24 组道具预设**，且关闭 V9 补丁直接用原版读取并保存 V9 存档会永久破坏第 24–30 页与预设。启用前请先备份原版 `system`，双击打开 [tools/migrate-save.html](tools/migrate-save.html)（无需安装 Node.js）一键迁移并下载 `system`（含 15–24 组预设丢弃显式确认，并支持在清空第 24–30 页后安全回退至原版 2300 格）；也支持命令行脚本（含旧 V7/V8 `2992` 升级、`--to=legacy` 安全回退与 `--force` 自动备份）：
+  - 道具个人组合 UI 收口至 14 组（`v0x714a5c` 上限 `24 → 14` 显示 `< 1/2 >..< 2/2 >`，Mode 0–3 全 4 种模式共 6 处列表循环统一将第 2 页 `15:/16:` 置灰不可选，空指针预览清零防复用第 1 套，装备 40 组合与随从猫 24 组合零触碰）。
+- **零命令行浏览器一键迁移工具（推荐）**：直接用原版存档加载 V9 后点 Sort 会把旧预设区解码为第 24–30 页幻影道具；同时迁移会**永久丢弃原版第 15–24 组道具预设**，且关闭 V9 补丁直接用原版读取并保存 V9 存档会永久破坏第 24–30 页与预设（工具已内置 V9 零尾与扩展页疑似无 Mod 污染告警）。启用前请先备份原版 `system`，双击打开 [tools/migrate-save.html](tools/migrate-save.html)（无需安装 Node.js）一键迁移并下载 `system`（含 15–24 组预设丢弃显式确认，并支持在清空第 24–30 页后安全回退至原版 2300 格），**进游戏后第一件事先做 10 秒自检**（道具箱 30 页 + 个人组合 `< 1/2 >..< 2/2 >` 14 组，不对立刻不存档退出）；也支持命令行脚本（含旧 V7/V8 `2992` 升级、`--to=legacy` 安全回退与 `--force` 自动备份）：
 
   ```bash
   node tools/migrate-save-v7.mjs <备份的system或.hnt> --out <迁移后的system或.hnt> [--accept-preset-loss]
@@ -45,9 +45,9 @@
 - **核心特性**：
   - 仅在浏览器内存中修改副本并下载 `.edited` 文件，不自动覆盖原文件、不上传数据；
   - 支持完整 `system` 容器（`5,159,100 B`，无校验和）与单槽裸块 `.hnt`（`1,177,760 B`）解析；
-  - 需按文件实际来源手动选择布局（`legacy` 2,300 槽 / 24 预设、`v7` 2,992 槽 / 14 预设，或 `v9` 3,000 槽 / 14 预设）；
+  - 需按文件实际来源手动选择布局（`legacy` 2,300 槽 / 24 预设、`v7` 2,992 槽 / 14 预设，或 `v9` 3,000 槽 / 14 预设），并内置只读布局失配二次防护（`diagnoseLayoutRisk`）：当选定布局与预设/扩展页特征冲突时弹出醒目告警并拦截「清除无效槽」与第 24 页及之后写入，直至改选正确布局或显式勾选确认；
   - 支持道具箱分页编辑、幽灵槽/零数量槽/越界槽扫描清理，以及猎人名字单行控制字符与 UTF-8 码点边界净化与安全写回。
-- **注意**：当前尚未完成模拟器真实导出/回读全闭环验收，仅用于备份副本实验，不可替代原版、V7 与 V9 之间的存档格式转换。
+- **测试边界与注意**：公开无样本离线单测（`core-safety` / `file-selection` / `name-input` / `serve`）现为 **`16/16 PASS`**（`v9.0.1` `15/15` + `v9.0.2` 布局失配防护单测），另可通过本地私有 `save-snapshots/` 运行 `roundtrip.mjs`（`15,984` 项离线快照往返检查）；当前尚未完成模拟器真实导出/回读全闭环实机验收，仅用于备份副本实验，不可替代原版、V7 与 V9 之间的存档格式转换。
 
 ### 3. 战斗与怪物深度机制百科
 
@@ -61,21 +61,21 @@
 
 ---
 
-## 二、项目全局开发进度矩阵（截至 2026-12-02）
+## 二、项目全局开发进度矩阵（截至 2026-12-03）
 
 以下指标区分「无需游戏镜像即可从仓库复算」与「依赖私有快照/数据库/镜像」两类，未达成目标与未完成项均如实标注：
 
 | 板块 | 当前进度与已证实指标 `[C]` | 验证状态与主要缺口 | 权威依据 |
 |---|---|---|---|
-| **道具箱扩容（V9 30 满页）** | `2,300 -> 3,000` 格（整 30 页 × 100），210 行 ARM32 补丁（含全扩 `A/B/C/D`、23 处报酬快照、排序守卫+数量钳位与全 4 模式 14 组个人组合 UI 闭环）、`1.4.0-core-170w.pchtxt`、ARM32 离线仿真 `verify-v9-patch.mjs`（`11/11`，无私有样本 `10/11 passed, 1 skipped` `[B]`）、`migrate-save.html` 与 `migrate-save-v7.mjs` | **Yuzu 1734 170 词核心实机通过 `[C]`**（满箱 `3,000/3,000` 槽排序/任务/存读档/14 组光标锁止全绿）；`+40` 词 Mode 0/1 第 2 页置灰经 `Arm32Sim` 离线仿真 `[B]`、实机视觉与 Eden / Switch `[U]` | [patch/INSTALL.md](patch/INSTALL.md)、[docs/patches/issue1-sort-rootcause-20261124.md](docs/patches/issue1-sort-rootcause-20261124.md) |
-| **网页存档编辑器** | `system`（`5,159,100 B`）/ `.hnt`（`1,177,760 B`）解析、4 项离线安全/边界测试与 `roundtrip.mjs` 就绪 | **部分验证**：浏览器内存编辑与合成单元测试通过；缺真实模拟器存档导入/导出回读实机闭环 | [editor/README.md](editor/README.md)、[DEVELOP.md](DEVELOP.md) |
+| **道具箱扩容（V9 30 满页）** | `2,300 -> 3,000` 格（整 30 页 × 100），210 行 ARM32 补丁（含全扩 `A/B/C/D`、23 处报酬快照、排序守卫+数量钳位与 Mode 0–3 全 4 模式 14 组个人组合 UI 闭环）、`1.4.0-core-170w.pchtxt`（zip 默认开箱即用 `ItemBoxV9/exefs/1.4.0.pchtxt`）、ARM32 离线仿真 `verify-v9-patch.mjs`（`11/11`，无私有样本 `10/11 passed, 1 skipped` `[B]`）、`migrate-save.html` 与 `migrate-save-v7.mjs`（含 10 秒自检提示与疑似无 Mod 污染告警） | **Yuzu 1734 170 词核心实机通过 `[C]`**（满箱 `3,000/3,000` 槽排序/任务/存读档/14 组光标锁止全绿）；`+40` 词 Mode 0/1 第 2 页置灰经 `Arm32Sim` 离线仿真 `[B]`、实机视觉与 Eden / Switch `[U]` | [patch/INSTALL.md](patch/INSTALL.md)、[docs/patches/issue1-sort-rootcause-20261124.md](docs/patches/issue1-sort-rootcause-20261124.md) |
+| **网页存档编辑器** | `system`（`5,159,100 B`）/ `.hnt`（`1,177,760 B`）解析、布局失配二次防护（`diagnoseLayoutRisk` + 写/清拦截）、4 组公开离线安全测试（`16/16`，由 `v9.0.1` `15/15` 扩充）与 `roundtrip.mjs`（需私有快照 `15,984` 项离线往返检查）就绪 | **部分验证**：浏览器内存编辑与公开合成单测 `16/16` 通过；`15,984` 项 `roundtrip.mjs` 属私有快照离线检查；缺真实模拟器存档导入/导出回读实机闭环 | [editor/README.md](editor/README.md)、[DEVELOP.md](DEVELOP.md) |
 | **存档字节布局映射** | `.hnt` 猎人块 **87.8%** 结构级（`226,754 B` 成员层 100% + `950,374 B` 尾部透传缓存约 85%）、**~14.9%** 字段级（~175 KB） | **需私有快照复算**：基于私有存档快照测算（`tools/mhgu/mon/size-final.mjs`），无法直接从克隆仓库重算 | [docs/save-layout/coverage-map.md](docs/save-layout/coverage-map.md)、[docs/PROGRESS.md](docs/PROGRESS.md) |
 | **ARM32 代码地图** | `.text` 共 **`52,692` 个函数 / `5,228,277` 条指令**（由 `23,885` 区域重切），识别 **`3,201` 个类** | **可无镜像核验分母**：追踪文件 `docs/data/functions-retile.csv.gz` 与 `docs/data/class-inventory.tsv` | [docs/analysis/code/inventory/RETILE.md](docs/analysis/code/inventory/RETILE.md) |
 | **代码覆盖率（双口径）** | 原始口径（Tier A + Tier B conf=A）：**`58.0%`** 指令（`57.7% + 0.3%`）；独立严格口径（每标签 `>=90%` 精度）：**`66.2%` 指令 / `53.5%` 函数** | **90% 目标尚未达成**（定义于 `58.0%` 原始口径）；两口径仅代表子系统分类而非规则语义理解，数字权威在 `METER.md` | [docs/analysis/code/coverage/METER.md](docs/analysis/code/coverage/METER.md) |
 | **怪物状态机与分发** | 53 张状态表（跨 2 个常量）、60 节文档、1,223 行状态表（119 行带动作名，9.7%）；**`6,777`** 处 `add pc, rX, rY` 分发站点（分布于 `4,527` 函数）；137 权威槽位 | **持续补全**：`scan-dispatch.mjs` 可扫描验证；`gu-moves/` 已覆盖 cmdtbl + L1/L2 + LMT 自动化追踪 | [docs/mechanics/monster-state-machine.md](docs/mechanics/monster-state-machine.md) |
 | **二名战斗机制解码** | 三阶毒精确跳伤周期（`1/3/5 HP/s` + 毒无效降级）与七大二名攻击行、弹壳、裂伤及显隐切换实证完成 | **已完成离线实证**：为后续跨代内容模组设计提供完整原版基线 | [docs/reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md](docs/reference/DEVIANTS-MECHANICS-RESEARCH-20261127.md) |
 | **数据表、百科与审计** | 39 张数据表（129 怪物、21,153 道具、1,355 任务）；Wiki 42/47 页精确复算；参考指南 72 确认 / 16 矛盾 / 4 按构造未验证；138 个早期脚本依赖已分类（2026-11-04 快照；Wave 1–13 新增工具依赖见 [tools/README.md](tools/README.md)） | **清理推进中**：`LINK-STATUS.tsv` 持续记录差异处置（`fixed`/`open`/`rejected`） | [docs/data/README.md](docs/data/README.md)、[docs/analysis/audit/LINK-STATUS.tsv](docs/analysis/audit/LINK-STATUS.tsv) |
-| **`.arc`/`.lmt`/`.mod` 管线（Wave 1–11）** | 已实现 `.arc` 解包与保序重打包（`TEX->MRL->MOD`）、`.lmt` v0x43 关键帧与 4 通道帧事件解码、`player-combat.mjs`（`HTS`/`PMA`/`FUP`/`PSL` 100% 字节往返）、`gui-mss.mjs`（`rGUI` 与 `MSS\0` 动作音效序列 100% 字节往返）、`ctc-sbc.mjs`（`CTC\0` 布料物理链 `941/941` 与 `SBC\xff` 碰撞网格 `92/92` 100% 字节往返及从零构网）、`mod-diff.mjs` 补丁/容器/`NRO0` 语义对比、`.mod`/`.mrl`/`.emc`/`.hitdata`/`.dttune`/`.gmd` 解析 | **已完成洁净室闭环**：`mod-diff --selftest`（`39/39` 无镜像）、`player-combat.selftest`（无 RomFS `9/9`、含 RomFS `10/10`）、`gui-mss.selftest` / `ctc-sbc.selftest`（各 `10/10`，无 RomFS 时自动跳过实档项）、`arc-lmt-moddiff.selftest`（`10/10`，需 RomFS）全绿 | [tools/README.md](tools/README.md)、[docs/formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md](docs/formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md) |
+| **`.arc`/`.lmt`/`.mod` 管线（Wave 1–11）** | 已实现 `.arc` 解包与保序重打包（`TEX->MRL->MOD`）、`.lmt` v0x43 关键帧与 4 通道帧事件解码、`player-combat.mjs`（`HTS`/`PMA`/`FUP`/`PSL` 100% 字节往返）、`gui-mss.mjs`（`rGUI` 与 `MSS\0` 动作音效序列 100% 字节往返）、`ctc-sbc.mjs`（`CTC\0` 布料物理链 `941/941` 与 `SBC\xff` 碰撞网格 `92/92` 100% 字节往返及从零构网）、`mod-diff.mjs` 补丁/容器/`NRO0` 语义对比、`.mod`/`.mrl`/`.emc`/`.hitdata`/`.dttune`/`.gmd` 解析 | **已完成洁净室闭环**：`mod-diff --selftest`（`39/39` 无镜像）、`player-combat.selftest`（无 RomFS `9/9` + 显式 `SKIP`、含 RomFS `10/10`）、`gui-mss.selftest` / `ctc-sbc.selftest`（含 RomFS 各 `10/10`，无 RomFS 各 `9 passed, 1 skipped` 显式 `SKIP`）、`arc-lmt-moddiff.selftest`（`10/10`，需 RomFS）全绿 | [tools/README.md](tools/README.md)、[docs/formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md](docs/formats/CLOTH-CHAIN-AND-STAGE-COLLISION-20261128.md) |
 | **ARM32 静态索引与代码点亮率（Wave 12）** | 洁净室 MIT 通用库 [arm32-static-index.mjs](tools/mhgu/arm32-static-index.mjs)（`0` 零售字节/地址/游戏标识符，Clopper-Pearson 95% 下界、`-fPIC` GOT/字面量/尾跳扫描、跳转表解码、属性注册提取）；私有统计严谨化测算达 **`96.04%` 字节 / `95.11%` 函数**（`Pre-R8b: 93.50% / 90.69%`，`Retile-v2: 96.05% / 96.27%`；Wave 13 私有暗代码解剖进一步推演至 `96.60%` 函数 / `97.72%` 字节） | **与 `METER.md` 属不同统计维度，互不替代**：`arm32-static-index.selftest.mjs` **`6/6 PASS`**（无镜像）；点亮率衡量静态结构/引用/粗桶点亮，依赖私有脚本与 `main.140.flat.bin`；子系统分类覆盖率仍唯一以 `METER.md`（`58.0%` / `66.2%`）为准 | [tools/mhgu/arm32-static-index.mjs](tools/mhgu/arm32-static-index.mjs)、[DEVLOG.md](DEVLOG.md) |
 | **NRO0/MOD0 审计与 1.4.0 引擎符号总账（Wave 13）** | 洁净室 MIT [nro.mjs](tools/mhgu/nro.mjs)（fail-closed `NRO0`/`MOD0`/ELF32 `PT_DYNAMIC` 解析与 ARM32 内联挂钩/4B `bx lr` 桩/虚表槽安全审计，已接入 `mod-diff.mjs`）；机读权威符号总账 [engine-symbols-140.tsv](docs/data/engine-symbols-140.tsv)（**`435`** 条：`328 func`、`38 vtable_slot`、`33 got_singleton`、`20 plt_stub`、`11 rodata_table`、`5 got_table`；人工标注 `333 [C] / 102 [B]`、`bx_lr_stubs=6`）与双轨校验器 [verify-engine-symbols.mjs](tools/audit/verify-engine-symbols.mjs) | **离线字节实证 `[C]` / 运行期 `[U]`**：`nro.selftest.mjs` 无镜像 Track 1 **`22/22 PASS`**（含私有输入 `25/25 PASS`）、`verify-engine-symbols.mjs --selftest` 无镜像 **`15/15 PASS`**、自备镜像 **`435/435 PASS`**（校验二进制锚点，文字描述与等级为人工标注）；目标 NRO 插件实机运行期加载保持 `[U]` | [docs/reference/formats/nro.md](docs/reference/formats/nro.md)、[docs/reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md](docs/reference/ENGINE-SYSTEMS-AND-STRUCTS-20261201.md) |
 | **Rise ↔ GU 双向跨引擎格式镜像（Wave 13）** | 洁净室 MIT [rise-to-gu.mjs](tools/mhgu/rise-to-gu.mjs)（鸣谢 **Aboliax** `The Unlicense` 研究）与 `ctc-sbc.mjs` 多组从零构网（破译原厂四态 `edge_flags` 与 `5.0 GU` 凹边阈值）：支持 Rise `.mcol.13020`（BVHM）↔ GU `SBC\xff` 互转、`roundtrip-bench` 与 `BDD`/`HDE`/`HTS`/`dttune` 战斗数据镜像；独立开源包发布于 **[Twelve-eight/rise-to-gu](https://github.com/Twelve-eight/rise-to-gu)** | **已完成洁净室闭环 `[C]`**：`rise-to-gu.selftest.mjs` 无镜像 **`9/9 PASS`**（支持可选 `--real-mcol`）；4 张真实 GU 地图（16 份 `SBC\xff`、7,944 面）`GU -> RS -> GU` 基准实现 `groups`/`stateId`/`faces`/`links`/`attrIdx`/`normals` `16/16` 不变、顶点误差 `< 0.001 cm` | [docs/formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md](docs/formats/CROSS-ENGINE-SYMMETRY-MTF-RE-20261129.md)、[Twelve-eight/rise-to-gu](https://github.com/Twelve-eight/rise-to-gu) |

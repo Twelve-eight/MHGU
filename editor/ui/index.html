@@ -54,6 +54,13 @@
           <p id="layout-hint" class="hint">三种布局没有可判定的字节标志，必须由你按存档来源明确选择。未选择前不显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。选错布局会写到错误的区域。</p>
         </div>
       </div>
+      <div id="layout-warning" class="layout-warning" role="alert" hidden></div>
+      <div id="layout-risk-confirm-wrap" class="layout-risk-confirm" hidden>
+        <label class="checkbox-label">
+          <input id="confirm-layout-risk" type="checkbox">
+          <span>我已核对存档来源并确认当前布局无误，仍允许清除无效槽或写入第 24 页及之后槽位</span>
+        </label>
+      </div>
     </section>
 
     <section class="panel" aria-labelledby="header-heading">

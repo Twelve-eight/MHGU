@@ -32,6 +32,7 @@ import {
   ITEM_COUNT_MAX,
   ITEM_ID_MAX,
   clearInvalidItemSlots,
+  diagnoseLayoutRisk,
   findInvalidItemSlots,
   itemBoxSlotCount,
   readItemBox,
@@ -88,6 +89,7 @@ const state = {
   file: null,
   slotIndex: 0,
   layout: '',
+  layoutRiskConfirmed: false,
   view: null,
   // Error message of the selected slot when hunterView() rejected it; '' when fine.
   slotError: '',
@@ -131,6 +133,9 @@ const dom = {
   slotSelect: byId('slot-select'),
   layoutSelect: byId('layout-select'),
   layoutHint: byId('layout-hint'),
+  layoutWarning: byId('layout-warning'),
+  layoutRiskConfirmWrap: byId('layout-risk-confirm-wrap'),
+  confirmLayoutRisk: byId('confirm-layout-risk'),
   headerFields: byId('header-fields'),
   nameInput: byId('name-input'),
   nameHint: byId('name-hint'),
@@ -338,10 +343,61 @@ function renderSlotSelect() {
   dom.slotSelect.disabled = count <= 1;
 }
 
+function renderLayoutRisk(riskOverride) {
+  dom.layoutWarning.replaceChildren();
+  if (!state.view || !state.layout) {
+    dom.layoutWarning.hidden = true;
+    dom.layoutRiskConfirmWrap.hidden = true;
+    dom.confirmLayoutRisk.checked = false;
+    return null;
+  }
+  let risk = riskOverride || null;
+  if (!risk) {
+    try {
+      risk = diagnoseLayoutRisk(state.view, state.layout);
+    } catch {
+      dom.layoutWarning.hidden = true;
+      dom.layoutRiskConfirmWrap.hidden = true;
+      return null;
+    }
+  }
+  if (!risk.suspicious) {
+    dom.layoutWarning.hidden = true;
+    dom.layoutRiskConfirmWrap.hidden = true;
+    return risk;
+  }
+  const pm = risk.presetMatches;
+  dom.layoutWarning.append(
+    el('p', {}, [
+      el('strong', {
+        text: '高风险警告：当前所选布局与存档特征不匹配！选错布局并执行清除无效槽或写入第 24 页及之后槽位会直接覆写道具预设或道具箱数据。',
+      }),
+    ]),
+    el(
+      'ul',
+      {},
+      risk.reasons.map((reason) => el('li', { text: reason })),
+    ),
+    el('p', {
+      class: 'layout-diag-meta',
+      text:
+        `诊断快照：legacy@6095 有效预设 ${pm.legacy.validNames}/24（非零 ${pm.legacy.nonZeroRecords}），` +
+        `v7@7738 有效预设 ${pm.v7.validNames}/14，v9@7757 有效预设 ${pm.v9.validNames}/14；` +
+        `第 1–23 页无效槽 ${risk.invalidInBase}，第 24 页及之后无效槽 ${risk.invalidInExtended}。` +
+        '已自动拦截「清除无效槽」和第 24 页及之后写入；请核对布局或在下方显式勾选确认。',
+    }),
+  );
+  dom.layoutWarning.hidden = false;
+  dom.layoutRiskConfirmWrap.hidden = false;
+  dom.confirmLayoutRisk.checked = Boolean(state.layoutRiskConfirmed);
+  return risk;
+}
+
 function updateLayoutHint() {
   if (!state.file) {
     dom.layoutHint.textContent =
       '三种布局没有可判定的字节标志，必须由你按存档来源明确选择。未选择前不显示道具箱，也不会写入道具箱/口袋槽；头部摘要另有独立控件。选错布局会写到错误的区域。';
+    renderLayoutRisk();
     return;
   }
   if (!state.layout) {
@@ -353,12 +409,14 @@ function updateLayoutHint() {
       `V7 布局 ${v7Slots} 槽（${Math.ceil(v7Slots / ITEMS_PER_PAGE)} 页），` +
       `V9 布局 ${v9Slots} 槽（${Math.ceil(v9Slots / ITEMS_PER_PAGE)} 页）。` +
       '未选择前不显示道具箱；选错会写到错误的区域。';
+    renderLayoutRisk();
     return;
   }
   const slots = itemBoxSlotCount(state.layout);
   dom.layoutHint.textContent =
     `当前：${LAYOUT_LABELS[state.layout] || state.layout}，道具箱 ${slots} 槽` +
     `（${Math.ceil(slots / ITEMS_PER_PAGE)} 页）。布局没有字节标志，改选会重新扫描无效槽位。`;
+  renderLayoutRisk();
 }
 
 function updateItemsNote() {
@@ -378,11 +436,20 @@ function updateItemsNote() {
     '文件槽号即界面槽号。编辑 ID 与数量后按 Enter、离开输入框或点击「写入」，整对值作为一次 19 位读改写提交。';
 }
 
+function formatDownloadLayoutSummary() {
+  if (!state.layout) {
+    return '当前布局：未选择布局 — 下载前请确认与游戏补丁一致';
+  }
+  const label = LAYOUT_LABELS[state.layout] || state.layout;
+  const slots = itemBoxSlotCount(state.layout);
+  return `当前布局：${label} (${slots} 槽) — 下载前请确认与游戏补丁一致`;
+}
+
 function renderDownload() {
   const ready = Boolean(state.file);
   dom.download.disabled = !ready;
   dom.downloadNote.textContent = ready
-    ? `将导出「${state.fileName}.edited」（${state.file.bytes.length.toLocaleString('zh-CN')} B）。`
+    ? `将导出「${state.fileName}.edited」（${state.file.bytes.length.toLocaleString('zh-CN')} B）。${formatDownloadLayoutSummary()}。`
     : '导出文件名：<原文件名>.edited。';
 }
 
@@ -394,6 +461,8 @@ async function handleFile(file) {
   state.slotIndex = 0;
   state.page = 0;
   state.layout = '';
+  state.layoutRiskConfirmed = false;
+  if (dom.confirmLayoutRisk) dom.confirmLayoutRisk.checked = false;
   state.fileName = file.name || 'save';
   dom.layoutSelect.disabled = true;
   renderFileInfo();
@@ -484,7 +553,10 @@ function handleSlotChange() {
     state.slotError = error.message;
     state.slotIndex = index;
     state.page = 0;
+    state.layoutRiskConfirmed = false;
+    if (dom.confirmLayoutRisk) dom.confirmLayoutRisk.checked = false;
     syncHeaderInputs();
+    updateLayoutHint();
     renderInvalid();
     renderItems();
     updateItemsNote();
@@ -496,7 +568,10 @@ function handleSlotChange() {
   state.slotError = '';
   state.slotIndex = index;
   state.page = 0;
+  state.layoutRiskConfirmed = false;
+  if (dom.confirmLayoutRisk) dom.confirmLayoutRisk.checked = false;
   syncHeaderInputs();
+  updateLayoutHint();
   renderInvalid();
   renderItems();
   updateItemsNote();
@@ -511,9 +586,12 @@ function selectedLayout() {
 
 function handleLayoutChange() {
   state.layout = selectedLayout();
+  state.layoutRiskConfirmed = false;
+  if (dom.confirmLayoutRisk) dom.confirmLayoutRisk.checked = false;
   state.page = 0;
   updateLayoutHint();
   updateItemsNote();
+  renderDownload();
   renderInvalid();
   renderItems();
   setStatus(
@@ -793,6 +871,15 @@ function handleClearInvalid() {
     setError(dom.clearInvalidError, '请先载入存档并选择布局');
     return;
   }
+  const risk = diagnoseLayoutRisk(state.view, state.layout);
+  renderLayoutRisk(risk);
+  if (risk.suspicious && !state.layoutRiskConfirmed) {
+    const message =
+      '已拦截清除操作：当前所选布局与存档特征不匹配（可能破坏道具预设或道具箱数据）。请先核对并改选正确布局；若确认无误，请先在上方勾选风险确认框后再试。';
+    setError(dom.clearInvalidError, message);
+    setStatus(message);
+    return;
+  }
   let cleared;
   let remaining;
   try {
@@ -802,6 +889,7 @@ function handleClearInvalid() {
     setError(dom.clearInvalidError, error.message);
     return;
   }
+  updateLayoutHint();
   renderInvalid();
   renderItems();
   setStatus(
@@ -856,6 +944,18 @@ function commitSlot(index, idInput, countInput, noteNode, errorNode) {
     return;
   }
 
+  if (index >= 2300) {
+    const risk = diagnoseLayoutRisk(state.view, state.layout);
+    renderLayoutRisk(risk);
+    if (risk.suspicious && !state.layoutRiskConfirmed) {
+      const message =
+        `已拦截写入槽位 ${index}（第 24 页及之后）：当前所选布局与存档特征不匹配（可能覆盖原版道具预设区）。请先核对并改选正确布局；若确认无误，请先在上方勾选风险确认框后再试。`;
+      setError(errorNode, message);
+      setStatus(message);
+      return;
+    }
+  }
+
   try {
     writeItemBoxSlot(state.view, state.layout, index, { id, count });
   } catch (error) {
@@ -877,6 +977,7 @@ function commitSlot(index, idInput, countInput, noteNode, errorNode) {
     ? ''
     : `注意：读取值不在文档域（ID ${slot.id}，数量 ${slot.count}）。`;
   setStatus(`槽位 ${index} 已写入内存：ID ${slot.id}，数量 ${slot.count}。`);
+  updateLayoutHint();
   renderInvalid();
 }
 
@@ -1052,7 +1153,7 @@ function handleDownload() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    setStatus(`已开始下载「${state.fileName}.edited」。原文件未被修改。`);
+    setStatus(`已开始下载「${state.fileName}.edited」（${formatDownloadLayoutSummary()}）。原文件未被修改。`);
   } catch (error) {
     dom.downloadNote.textContent = `导出失败：${error.message}`;
     setStatus(`导出失败：${error.message}`);
@@ -1089,6 +1190,10 @@ function wireEvents() {
   });
   dom.slotSelect.addEventListener('change', handleSlotChange);
   dom.layoutSelect.addEventListener('change', handleLayoutChange);
+  dom.confirmLayoutRisk.addEventListener('change', () => {
+    state.layoutRiskConfirmed = dom.confirmLayoutRisk.checked;
+    setError(dom.clearInvalidError, '');
+  });
   dom.download.addEventListener('click', handleDownload);
   dom.clearInvalid.addEventListener('click', handleClearInvalid);
 

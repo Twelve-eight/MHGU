@@ -733,6 +733,20 @@
         detectedLayout = "unknown";
       }
 
+      const v9TailStart = V9.presetStart + V9.presetCount * ITEM_PRESET_RECORD_SIZE; // 10137
+      let v9TailNonZeroBytes = 0;
+      for (let off = v9TailStart; off < POUCH_BASE; off += 1) {
+        if (view.u8[view.base + off] !== 0) v9TailNonZeroBytes += 1;
+      }
+
+      const possibleVanillaTouchedV9 =
+        (presets.legacy.validNames === 0 &&
+          presets.v9.validNames > 0 &&
+          (v9TailNonZeroBytes > 0 || range2300.invalid > 0 || range2992.invalid > 0)) ||
+        (detectedLayout === "unknown" &&
+          (presets.legacy.nonZeroRecords > 0 || presets.v9.nonZeroRecords > 0) &&
+          (range2300.invalid > 0 || range2992.invalid > 0 || v9TailNonZeroBytes > 0));
+
       const warnings = [];
       if (range0.ghost > 0 || range0.oob > 0 || range0.zeroCount > 0) {
         warnings.push(
@@ -746,6 +760,15 @@
           "Valid UTF-8 preset names found at multiple offsets (legacy@6095=" +
             presets.legacy.validNames + ", v7@7738=" + presets.v7.validNames +
             ", v9@7757=" + presets.v9.validNames + ").",
+        );
+      }
+      if (possibleVanillaTouchedV9) {
+        warnings.push(
+          "DANGER: Possible vanilla-touched or damaged V9 save detected (v9TailNonZero=" +
+            v9TailNonZeroBytes + "/38 B, invalid2300..2991=" + range2300.invalid +
+            ", invalid2992..2999=" + range2992.invalid +
+            "). If this V9 save was opened or modified without the matching V9 patch enabled, migration or downgrade CANNOT guarantee repair — " +
+            "ONLY your original pre-migration vanilla backup guarantees full recovery.",
         );
       }
 
@@ -769,6 +792,8 @@
           zeroCount2992_2999: range2992.zeroCount,
         },
         presets,
+        v9TailNonZeroBytes,
+        possibleVanillaTouchedV9,
         detectedLayout,
         warnings,
       };
@@ -1441,6 +1466,11 @@
           el("span", { class: "badge badge-err", text: "Warning: Invalid Slots in P1-23" }),
         ]));
       }
+      if (slotInfo.possibleVanillaTouchedV9) {
+        wrap.appendChild(el("div", { style: "margin-top:4px;" }, [
+          el("span", { class: "badge badge-err", text: "Danger: Possible Vanilla-Touched V9" }),
+        ]));
+      }
       return wrap;
     }
 
@@ -1487,6 +1517,8 @@
       const activeSlots = insp.slots.filter(function (s) { return s.active; });
       const activeLayoutKinds = new Set();
       let hasGhostOrOob = false;
+      let hasVanillaTouchedV9 = false;
+      const vanillaTouchedDetails = [];
       let hasV7Active = false;
       let hasV9Active = false;
       let hasLegacyActive = false;
@@ -1505,6 +1537,16 @@
         if (s.detectedLayout === "legacy") hasLegacyActive = true;
         if (s.slots.ghost2300 > 0 || s.slots.oob2300 > 0 || s.slots.zeroCount2300 > 0) {
           hasGhostOrOob = true;
+        }
+        if (s.possibleVanillaTouchedV9) {
+          hasVanillaTouchedV9 = true;
+          const lbl = isSystem ? "Slot " + (s.slot + 1) : "Single (.hnt)";
+          const inv2300 = s.slots.ghost2300_2991 + s.slots.oob2300_2991 + s.slots.zeroCount2300_2991;
+          const inv2992 = s.slots.ghost2992_2999 + s.slots.oob2992_2999 + s.slots.zeroCount2992_2999;
+          vanillaTouchedDetails.push(
+            lbl + ": V9 38 B tail non-zero=" + s.v9TailNonZeroBytes +
+              " B, invalid slots in 2300..2991=" + inv2300 + ", 2992..2999=" + inv2992 + ".",
+          );
         }
       }
       const isMixedSystem = isSystem && activeSlots.length > 1 && activeLayoutKinds.size > 1;
@@ -1588,6 +1630,18 @@
           actionCell,
         ]);
         dom.diagTbody.appendChild(row);
+      }
+
+      if (hasVanillaTouchedV9) {
+        addBanner(
+          "err",
+          "DANGER: Possible Vanilla-Touched / Damaged V9 Save Detected / 危险警告：该存档疑似在未启用 V9 补丁时被原版打开或覆写",
+          vanillaTouchedDetails.concat([
+            "Anomalies were found in the V9 38-byte zero tail (charOff+10137..10174) or extended Pages 24-30 slots. This typically means a V9 save was loaded and saved without the matching V9 patch enabled.",
+            "Migration or downgrade CANNOT guarantee repair of a vanilla-touched V9 save — ONLY your original pre-migration backup guarantees full recovery!",
+            "警告：在关闭 V9 补丁状态下打开并保存 V9 存档会直接覆写第 24-30 页与预设区；迁移或降级工具均无法保证修复，只有迁移前保留的原始原版备份才能保证完整恢复！",
+          ]),
+        );
       }
 
       if (hasGhostOrOob) {
@@ -1843,11 +1897,16 @@
             outName + '" 放入 Eden Save Data 目录即可用原版 MHGU 加载。'
           : (res.kind === "system"
               ? 'Next step: keep your original vanilla backup safe! Place "' + outName +
-                '" into Eden Save Data folder (rename back to exact "system" if your browser added "(1)", and move away any old "system_backup"), and enable ONLY one V9 patch (1.4.0.pchtxt or 1.4.0-core-170w.pchtxt; disable old V7/V8). WARNING: Never load this V9 save without V9 enabled (vanilla would corrupt Pages 24-30 on save); revert only via your original backup or Downgrade mode after emptying Pages 24-30. / 下一步：妥善保留原版备份，将 "' +
-                outName + '" 放入 Eden Save Data 目录且仅启用一份 V9 补丁（禁用旧 V7/V8）。切勿关闭 V9 补丁加载本存档，回退只能靠原版备份（或先清空第 24-30 页后用本页回退模式）。'
+                '" into Eden Save Data folder (rename back to exact "system" if your browser added "(1)", and move away any old "system_backup"), and enable ONLY one V9 patch (ItemBoxV9/exefs/1.4.0.pchtxt; disable old V7/V8). ' +
+                '10-SECOND IN-GAME SELF-CHECK: After launching, immediately open Item Box (must show 30 pages; vanilla is 23) and Item Sets (must show < 1/2 >..< 2/2 > / 14 sets; vanilla is 3 pages / 24 sets). If either does NOT match, close the emulator immediately WITHOUT saving, sleeping, or finishing a quest! ' +
+                'WARNING: Never load this V9 save without V9 enabled (vanilla would corrupt Pages 24-30 on save); revert only via your original backup or Downgrade mode after emptying Pages 24-30. ' +
+                '/ 下一步：妥善保留原版备份，将 "' + outName +
+                '" 放入 Eden Save Data 目录且仅启用一份 V9 补丁（禁用旧 V7/V8）。进游戏先做 10 秒自检：道具箱必须为 30 页（原版 23 页）、道具个人组合必须为 < 1/2 >..< 2/2 > 共 14 组（原版 3 页 / 24 组）；若任一项不符立刻直接关闭模拟器，切勿存档、睡觉或出任务！切勿关闭 V9 补丁加载本存档，回退只能靠原版备份（或先清空第 24-30 页后用本页回退模式）。'
               : 'Next step: keep your original backup safe. "' + outName +
-                '" is a single-hunter .hnt block (Eden Save Data loads "system", not bare .hnt files; import it back into your container/manager workflow as needed) and enable ONLY one V9 patch. Never load a V9 save without V9 enabled; revert only via your original backup. / 下一步：保留原备份。"' +
-                outName + '" 为单角色 .hnt 裸块（Eden 读取 system），并确保只启用一份 V9 补丁；切勿关闭 V9 补丁加载，回退只能靠原备份。');
+                '" is a single-hunter .hnt block (Eden Save Data loads "system", not bare .hnt files; import it back into your container/manager workflow as needed) and enable ONLY one V9 patch. ' +
+                '10-SECOND IN-GAME SELF-CHECK: Verify Item Box shows 30 pages and Item Sets show < 1/2 >..< 2/2 > (14 sets); if not, quit immediately without saving! Never load a V9 save without V9 enabled; revert only via your original backup. ' +
+                '/ 下一步：保留原备份。"' + outName +
+                '" 为单角色 .hnt 裸块（Eden 读取 system），并确保只启用一份 V9 补丁；进游戏先做 10 秒自检（道具箱 30 页 + 个人组合 2 页 14 组，不对立刻不存档退出）；切勿关闭 V9 补丁加载，回退只能靠原备份。');
         dom.resultBox.appendChild(el("p", { text: nextStepText }));
         dom.resultBox.classList.remove("hidden");
       } catch (err) {

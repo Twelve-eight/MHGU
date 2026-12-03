@@ -152,6 +152,20 @@ export function inspectHunterBlock(view) {
     detectedLayout = "unknown";
   }
 
+  const v9TailStart = V9.presetStart + V9.presetCount * ITEM_PRESET_RECORD_SIZE; // 10137
+  let v9TailNonZeroBytes = 0;
+  for (let off = v9TailStart; off < POUCH_START; off += 1) {
+    if (u8[base + off] !== 0) v9TailNonZeroBytes += 1;
+  }
+
+  const possibleVanillaTouchedV9 =
+    (presets.legacy.validNames === 0 &&
+      presets.v9.validNames > 0 &&
+      (v9TailNonZeroBytes > 0 || range2300.invalid > 0 || range2992.invalid > 0)) ||
+    (detectedLayout === "unknown" &&
+      (presets.legacy.nonZeroRecords > 0 || presets.v9.nonZeroRecords > 0) &&
+      (range2300.invalid > 0 || range2992.invalid > 0 || v9TailNonZeroBytes > 0));
+
   const warnings = [];
   if (range0.ghost > 0 || range0.oob > 0 || range0.zeroCount > 0) {
     warnings.push(
@@ -162,6 +176,14 @@ export function inspectHunterBlock(view) {
   if (detectedLayout === "ambiguous") {
     warnings.push(
       `Valid UTF-8 preset names found at multiple offsets (legacy@6095=${presets.legacy.validNames}, v7@7738=${presets.v7.validNames}, v9@7757=${presets.v9.validNames}).`,
+    );
+  }
+  if (possibleVanillaTouchedV9) {
+    warnings.push(
+      `DANGER: Possible vanilla-touched or damaged V9 save detected (v9TailNonZero=${v9TailNonZeroBytes}/38 B, ` +
+        `invalid2300..2991=${range2300.invalid}, invalid2992..2999=${range2992.invalid}). ` +
+        "If this V9 save was opened or modified without the matching V9 patch enabled, migration or downgrade CANNOT guarantee repair — " +
+        "ONLY your original pre-migration vanilla backup guarantees full recovery.",
     );
   }
 
@@ -185,6 +207,8 @@ export function inspectHunterBlock(view) {
       zeroCount2992_2999: range2992.zeroCount,
     },
     presets,
+    v9TailNonZeroBytes,
+    possibleVanillaTouchedV9,
     detectedLayout,
     warnings,
   };
@@ -1129,11 +1153,47 @@ function runSelftest(samplePaths) {
     "v7->legacy blocked even with force=true on 0-preset V9 holding items in 2992..2999",
   );
 
+  // Vanilla-touched V9 warning: zero false positives on clean V9 saves; true on corrupted tail or invalid extended slots
+  if (inspV9.possibleVanillaTouchedV9 !== false || inspV9.v9TailNonZeroBytes !== 0) {
+    throw new Error(
+      `selftest failed: clean V9 save triggered possibleVanillaTouchedV9=${inspV9.possibleVanillaTouchedV9}, v9TailNonZeroBytes=${inspV9.v9TailNonZeroBytes}`,
+    );
+  }
+  const inspV9From7 = inspectSaveBuffer(res7to9.out).slots[0];
+  if (inspV9From7.possibleVanillaTouchedV9 !== false || inspV9From7.v9TailNonZeroBytes !== 0) {
+    throw new Error(
+      `selftest failed: clean v7->v9 save triggered possibleVanillaTouchedV9=${inspV9From7.possibleVanillaTouchedV9}`,
+    );
+  }
+  const synVanillaTouchedTail = new Uint8Array(resL9.out);
+  synVanillaTouchedTail[10140] = 0x55;
+  const inspTouchedTail = inspectSaveBuffer(synVanillaTouchedTail).slots[0];
+  if (inspTouchedTail.v9TailNonZeroBytes !== 1 || inspTouchedTail.possibleVanillaTouchedV9 !== true) {
+    throw new Error(
+      `selftest failed: vanilla-touched V9 tail expected possibleVanillaTouchedV9=true, got ${JSON.stringify({
+        v9TailNonZeroBytes: inspTouchedTail.v9TailNonZeroBytes,
+        possibleVanillaTouchedV9: inspTouchedTail.possibleVanillaTouchedV9,
+      })}`,
+    );
+  }
+  if (!inspTouchedTail.warnings.some((w) => /backup guarantees full recovery/.test(w))) {
+    throw new Error("selftest failed: vanilla-touched V9 tail missing strong backup-recovery warning");
+  }
+  const synVanillaTouchedExt = new Uint8Array(resL9.out);
+  // Corrupt extended slot 2300 (bit offset 2300*19=43700 -> byte 632+5462=6094..6097) to an invalid out-of-range id/count
+  synVanillaTouchedExt[6095] = 0xff;
+  synVanillaTouchedExt[6096] = 0xff;
+  const inspTouchedExt = inspectSaveBuffer(synVanillaTouchedExt).slots[0];
+  if (inspTouchedExt.possibleVanillaTouchedV9 !== true) {
+    throw new Error("selftest failed: vanilla-touched V9 invalid extended slots expected possibleVanillaTouchedV9=true");
+  }
+
   console.log(
     `SELFTEST synthetic PASS: legacy->v9 (phantom=${resL9.reports[0].phantomBefore}->0, slot2299=${s2299.id}x${s2299.count}), ` +
       `legacy->v7, v7->v9 (slot2991=${s2991.id}x${s2991.count}, overlap presets14 OK), commutativity exact, ` +
       `double-migration + 0-preset V7/V9 guards OK, per-slot mixed system migration OK, ghost warning OK, ` +
-      `presets 15..24 loss confirm OK, v9/v7->legacy round-trip & non-empty P24..30 hard block OK`,
+      `presets 15..24 loss confirm OK, v9/v7->legacy round-trip & non-empty P24..30 hard block OK, ` +
+      `vanilla-touched V9 detector (clean=false, tail/ext=true) OK`,
   );
 
   // 1i. Cross-check tools/migrate-save.html core engine byte-for-byte against CLI
@@ -1209,7 +1269,19 @@ function runSelftest(samplePaths) {
       /multiple offsets/,
       "HTML ambiguous presets blocked on v7->v9",
     );
-    console.log("SELFTEST HTML parity PASS: tools/migrate-save.html core matches CLI byte-for-byte on legacy->v9, legacy->v7, v7->v9, v9/v7->legacy, per-slot mixed, presets 15..24 loss confirm, 0-preset & ambiguous guards");
+    const htmlInspCleanV9 = htmlCore.inspectSaveBuffer(resL9.out).slots[0];
+    if (htmlInspCleanV9.possibleVanillaTouchedV9 !== false || htmlInspCleanV9.v9TailNonZeroBytes !== 0) {
+      throw new Error("HTML parity failed: clean V9 save triggered possibleVanillaTouchedV9");
+    }
+    const htmlInspTouchedTail = htmlCore.inspectSaveBuffer(synVanillaTouchedTail).slots[0];
+    if (htmlInspTouchedTail.possibleVanillaTouchedV9 !== true || htmlInspTouchedTail.v9TailNonZeroBytes !== 1) {
+      throw new Error("HTML parity failed: vanilla-touched V9 tail did not trigger possibleVanillaTouchedV9");
+    }
+    const htmlInspTouchedExt = htmlCore.inspectSaveBuffer(synVanillaTouchedExt).slots[0];
+    if (htmlInspTouchedExt.possibleVanillaTouchedV9 !== true) {
+      throw new Error("HTML parity failed: vanilla-touched V9 invalid extended slots did not trigger possibleVanillaTouchedV9");
+    }
+    console.log("SELFTEST HTML parity PASS: tools/migrate-save.html core matches CLI byte-for-byte on legacy->v9, legacy->v7, v7->v9, v9/v7->legacy, per-slot mixed, presets 15..24 loss confirm, 0-preset & ambiguous guards, and vanilla-touched V9 detection");
   }
 
   // 1k. CLI subprocess smoke test: --accept-preset-loss enforcement & --force in-place auto-backup (cleaned up)
@@ -1364,11 +1436,14 @@ function printInspection(filePath, insp) {
     const dropInfo = (d15.validNames > 0 || d15.nonZeroRecords > 0)
       ? ` dropped15..24=${d15.validNames}named/${d15.nonZeroRecords}nz`
       : "";
+    const tailTag = (s.v9TailNonZeroBytes > 0 || s.possibleVanillaTouchedV9)
+      ? ` v9TailNz=${s.v9TailNonZeroBytes}/38${s.possibleVanillaTouchedV9 ? " [POSSIBLE-VANILLA-TOUCHED-V9]" : ""}`
+      : "";
     console.log(
       `  slot ${s.slot} [${flagStr}] name=${JSON.stringify(s.name)} HR=${s.hr} time=${formatPlaytime(s.playtime)} ` +
         `layout=${s.detectedLayout} box0..2299=${s.slots.used2300} (ghost=${s.slots.ghost2300},oob=${s.slots.oob2300},zero=${s.slots.zeroCount2300}) ` +
         `box2300..2991=${s.slots.used2300_2991} box2992..2999=${s.slots.used2992_2999} ` +
-        `presets(L=${s.presets.legacy.validNames}/24${dropInfo},V7=${s.presets.v7.validNames}/14,V9=${s.presets.v9.validNames}/14)`,
+        `presets(L=${s.presets.legacy.validNames}/24${dropInfo},V7=${s.presets.v7.validNames}/14,V9=${s.presets.v9.validNames}/14)${tailTag}`,
     );
     for (const w of s.warnings) console.log(`    WARNING: ${w}`);
   }
@@ -1528,9 +1603,11 @@ function runCli() {
   }
   if (to === "v9" || to === "v7") {
     console.log(
-      "NOTE: Keep your original vanilla backup! Loading a V9/V7 save WITHOUT the matching patch enabled causes vanilla MHGU " +
-      "to parse charOff+6095..10174 (Pages 24..30 + presets) as 24 vanilla presets and permanently corrupt them if saved. " +
-      "To revert later, restore your original backup (or empty Pages 24..30 in-game and run --from=v9 --to=legacy).",
+      "NOTE (10-SECOND IN-GAME SELF-CHECK): After launching MHGU, immediately open Item Box (must show 30 pages; vanilla is 23) " +
+      "and Item Sets (must show < 1/2 >..< 2/2 > / 14 sets; vanilla is 3 pages / 24 sets). If either does NOT match, close the emulator " +
+      "immediately WITHOUT saving, sleeping, or finishing a quest! Keep your original vanilla backup: loading a V9/V7 save WITHOUT the " +
+      "matching patch enabled causes vanilla MHGU to parse charOff+6095..10174 (Pages 24..30 + presets) as 24 vanilla presets and permanently " +
+      "corrupt them if saved. To revert later, restore your original backup (or empty Pages 24..30 in-game and run --from=v9 --to=legacy).",
     );
   }
 }

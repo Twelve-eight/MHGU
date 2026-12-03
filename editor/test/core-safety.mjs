@@ -138,3 +138,69 @@ test('v9 layout geometry, slot 2999 / preset 0..13 / tail / pouch isolation and 
   assert.throws(() => I.writeItemPresetName(view, 'v9', 14, 'Nope'), RangeError);
   assert.deepEqual(view.u8, snap);
 });
+
+test('diagnoseLayoutRisk flags layout mismatches without mutating save bytes', () => {
+  // Invalid chosenLayout still throws TypeError (never guesses)
+  const emptyView = hnt();
+  for (const bad of [undefined, null, '', 'v8']) {
+    assert.throws(() => I.diagnoseLayoutRisk(emptyView, bad), TypeError);
+  }
+
+  // 1 & 4: Legacy save with named presets opened as v9 (suspicious) vs legacy (clean)
+  const legacyView = hnt();
+  I.writeItemBoxSlot(legacyView, 'legacy', 0, { id: 1, count: 10 });
+  I.writeItemPresetName(legacyView, 'legacy', 0, 'HuntSet1');
+  I.writeItemPresetName(legacyView, 'legacy', 1, 'HuntSet2');
+  const legacySnap = legacyView.u8.slice();
+
+  const legacyAsV9 = I.diagnoseLayoutRisk(legacyView, 'v9');
+  assert.equal(legacyAsV9.chosenLayout, 'v9');
+  assert.equal(legacyAsV9.suspicious, true);
+  assert.ok(legacyAsV9.reasons.length > 0);
+  assert.equal(legacyAsV9.presetMatches.legacy.validNames, 2);
+  assert.equal(legacyAsV9.presetMatches.v9.validNames, 0);
+  assert.deepEqual(legacyView.u8, legacySnap);
+
+  const legacyAsLegacy = I.diagnoseLayoutRisk(legacyView, 'legacy');
+  assert.equal(legacyAsLegacy.chosenLayout, 'legacy');
+  assert.equal(legacyAsLegacy.suspicious, false);
+  assert.equal(legacyAsLegacy.reasons.length, 0);
+  assert.equal(legacyAsLegacy.invalidInExtended, 0);
+
+  // 2 & 3: Clean v9 save with named presets opened as v9 (clean) vs legacy (suspicious)
+  const v9View = hnt();
+  I.writeItemBoxSlot(v9View, 'v9', 0, { id: 1, count: 10 });
+  I.writeItemBoxSlot(v9View, 'v9', 2300, { id: 42, count: 5 });
+  I.writeItemBoxSlot(v9View, 'v9', 2999, { id: 99, count: 9 });
+  I.writeItemPresetName(v9View, 'v9', 0, 'V9SetOne');
+  I.writeItemPresetName(v9View, 'v9', 1, 'V9SetTwo');
+  const v9Snap = v9View.u8.slice();
+
+  const v9AsV9 = I.diagnoseLayoutRisk(v9View, 'v9');
+  assert.equal(v9AsV9.chosenLayout, 'v9');
+  assert.equal(v9AsV9.suspicious, false);
+  assert.equal(v9AsV9.reasons.length, 0);
+  assert.equal(v9AsV9.presetMatches.v9.validNames, 2);
+  assert.equal(v9AsV9.invalidInExtended, 0);
+  assert.deepEqual(v9View.u8, v9Snap);
+
+  const v9AsLegacy = I.diagnoseLayoutRisk(v9View, 'legacy');
+  assert.equal(v9AsLegacy.chosenLayout, 'legacy');
+  assert.equal(v9AsLegacy.suspicious, true);
+  assert.ok(v9AsLegacy.reasons.length > 0);
+  assert.equal(v9AsLegacy.presetMatches.v9.validNames, 2);
+  assert.equal(v9AsLegacy.presetMatches.legacy.validNames, 0);
+
+  // 5: Legacy save with unnamed non-zero preset bytes causing invalid extended slots opened as v9
+  const unnamedLegacyView = hnt();
+  // Write non-zero body bytes inside legacy preset 0 (6095 + 42..169) without a valid UTF-8 name
+  unnamedLegacyView.u8.fill(0xff, 6095 + 42, 6095 + 60);
+  const unnamedAsV9 = I.diagnoseLayoutRisk(unnamedLegacyView, 'v9');
+  assert.equal(unnamedAsV9.chosenLayout, 'v9');
+  assert.equal(unnamedAsV9.presetMatches.legacy.validNames, 0);
+  assert.ok(unnamedAsV9.presetMatches.legacy.nonZeroRecords > 0);
+  assert.equal(unnamedAsV9.presetMatches.v9.validNames, 0);
+  assert.ok(unnamedAsV9.invalidInExtended > 0);
+  assert.equal(unnamedAsV9.suspicious, true);
+  assert.ok(unnamedAsV9.reasons.length > 0);
+});
