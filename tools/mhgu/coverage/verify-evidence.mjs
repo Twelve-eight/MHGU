@@ -6,10 +6,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "G:/omp works/MHGU";
-const INV = ROOT + "/docs/analysis/code/inventory/";
-const buf = fs.readFileSync(ROOT + "/main.140.flat.bin");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..", "..", "..");
+const INV = path.join(ROOT, "docs/analysis/code/inventory") + path.sep;
+const FLAT_PATH = process.env.FLAT || path.join(ROOT, "main.140.flat.bin");
+const buf = fs.readFileSync(FLAT_PATH);
 const TEXT_END = 0x13f1dec;
 const SAMPLE = Number(process.env.SAMPLE || 120);
 

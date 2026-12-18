@@ -1,8 +1,6 @@
 # `*_dttune` (rEnemyDtTune) — format spec
 
-> **Per-monster offsets — read this first.** Only base HP @0x38 is a fixed offset. The meat table and the status block live at variable offsets (meat seen at 0x8C/0x8E/0x8F; status at 0x1F4/0x22F/0x351/0x35C/0x3A1/0x4E8 or absent) with variable record stride, a 12-B non-record slot before Blast, and bases that may sit on an odd byte offset. A monster's meat/status may be cited [C] only if the table was located in *that* file and its values cross-check against `mhgu.db`. Per-monster offsets are published in `docs/data/json/monster-dttune-index.json` (DtTuneAll).
->
-> **索引已过期（2026-11-03 核对）**：该 JSON 是 137 行的旧快照——`offsets.meat` 有 **44 条为 null**（`em087_00` + 43 个 `ems*`），已定位的 93 条分布 0x8E×45 / 0x8C×29 / 0x8F×18 / 0x90×1。本文的定位规则（§"How to locate the table"）已在 138 个 arc 上做到 **138/138**，分布 0x8C×70 / 0x8E×49 / 0x8F×18 / 0x90×1，即索引里那 44 个 null 是**旧解码器的漏检**，不是"该怪没有肉表"。读索引时按本文规则重定位，别把 null 当结论。重生成需要 `nativeNX/arc/enemy/*.arc` 语料，本机当前没有（`dttune-all.mjs` 需要它），所以在拿到语料前索引不再更新。
+> **2026-12-06 全 138 份流式加载器完整闭合 `[C]`**：旧版基于启发式偏移扫描的局限已由 ARM32 `rEnemyDtTune::load`（`0x57740..0x587ac`）彻底替代——`0x38` 为 `baseHp`、`0x3C..0x8B` 为连续 `8 × 10 B` 部位耐久、`0x8C` 后接 `buf[0x08]` 字节 `extraBytes`、紧随 `80 B` 基础肉质 `L0` 及 `buf[0x12]===0` 时的精确 `80 B` `L1`；其余所有块均由 `buf[0x08..0x11]` 计数与 `buf[0x12..0x34]` **反转存在标志（`0=存在，非0=跳过`）**确定性定位（不再依赖启发式扫描）。洁净室工具 `MHGU/tools/mhgu/build-monster-tuning-kb.mjs`（`--selftest` 10/10 + `--run`）与 `MHGU/tools/mhgu/build-monster-parts-kb.mjs`（`--selftest` 27/27 + `--run`）已在全部 **`138 / 138`** 份 `*_dttune`（`94` 大怪 + `43` 小怪 + `em084_00.arc` 内嵌 `ems099_00`）上实现 **100.00% 逐字节精确至 EOF 闭合**，原 `[U]` 怒气/疲劳/捕获/陷阱与奇数偏移异常块已全部升级为 `[C]`。
 
 Source files: `romfs/nativeNX/arc/enemy/emNNN_00.arc` → entry `enemy\dt_tune\emNNN_00_dttune`, type hash `0x48e8ac29`, zlib-compressed inside the arc. Extract with `node tools/mhgu/arc.mjs extract <arc> <outdir> "_dttune$"`; decode with `node tools/mhgu/dttune.mjs <file>`.
 
@@ -10,28 +8,37 @@ Resource class: `rEnemyDtTune`, tag `dtt`, class size `0x128`, registered in fn 
 
 Evidence tags: [C] = verified against bytes + db; [B] = inferred from data shape; [U] = unknown.
 
-Evidence base: 8 monsters byte-checked so far. em001 Rathian 雌火龙, em002 Rathalos 火龙, em013 Fatalis 黑龙 (this spec's author; zh from `chS/arc/resident_chS.arc :: monsterName_chS` — the primary name source — at slot indices #0/#3/#117) and em011 Kirin / em024 Kushala Daora / em027 Teostra / em043 Deviljho / em057 Zinogre (independent review `rev-dttune.md`, 5/5 HP, 295/297 meat values, 108/108 status values db-exact). Decoder re-run over all 8 with `--db`: HP 8/8, meat tables located & value-matched 8/8 (em024/em057 have one impact outlier each), status blocks located & value-matched 6/6 where db rows exist (em013 correctly rejected as false positive).
+Evidence base (`[C]`, upgraded `2026-12-06`): all **`138 / 138`** retail `*_dttune` files (`94` large + `43` small + embedded `ems099_00`) decoded byte-exact to EOF via `rEnemyDtTune::load` (`0x57740..0x587ac`), expanding on the initial 8-monster byte-check baseline (`em001/002/011/013/024/027/043/057`; zh names from `chS/arc/resident_chS.arc :: monsterName_chS`).
 
 ## Header [C]
 
 | Offset | Type | Meaning |
 |---|---|---|
-| 0x00 | char[4] | `DTT\0` magic [C] |
-| 0x04 | u8[4] | `6c a0 33 01` in all 8 sampled files — unknown [U] |
-| 0x08 | u8[] | small header, layout monster-dependent [U] |
-| 0x38 | u32 | **monster base HP** — byte-equal `mhgu.db monsters.base_hp` on 8/8 monsters (fixed offset) [C] |
-| 0x3C | u16 + u16 | durability of the body part 胴 (em001 140, em002 150) + an unknown u16 (non-zero in 16/138 files) — head of the part-durability block below [C, 138 files] |
+| `0x00` | `char[4]` | `DTT\0` magic (`0x00545444`) `[C]` |
+| `0x04` | `u32` | version `0x0133a06c` (`6c a0 33 01`, checked by `0x57780..0x57790`) `[C]` |
+| `0x08..0x11` | `u8[10]` | **section counts** copied to `obj+0xF8..0x101` (`> 0` reads array): `0xF8`=extra part-loss bucket bytes (`meatBaseOff = 0x8C + buf[0x08]`), `0xF9`=sense table (`×32B`), `0xFA/FB`=AI dist (`×16B`/`×12B`), `0xFC/FD/FE`=exhaust flag/stamina tiers/action-drain count, `0xFF`=mount windows, `0x100/101`=hunter/prowler pin tables `[C, 0x57740]` |
+| `0x12..0x34` | `u8[35]` | **inverted presence flags** copied to `obj+0x102..0x124`: **`0` = block present & read; non-zero (`1`) = skipped (`NULL`)**! Notably `buf[0x12]` (`obj+0x102`) governs Layer 1 meat (`0x578d4`: exact `80 B` = `8 × 10 B`), `0x112`=Rage (`124 B`), `0x113`=state-`5cdc==2` speed mult (`4 B`), `0x114..11A/11C`=8 status blocks, `0x11B`=Capture/Limp (`12 B`), `0x11D`=Traps/Flash (`0..4 × 6 B`), `0x124`=Rage2 (`128 B`, `0/138` retail) `[C, 0x57740..0x587ac]` |
+| `0x35..0x37` | `u8[3]` | constant zero padding `[C]` |
+| `0x38` | `u32` | **monster base HP** (`dtt+0x00`, `0xc04d8`) `[C]` |
+| `0x3C..0x8B` | `8 × 10 B` | **8 part-durability slots** (`dtt+0x04`, `0x97ddc`): `{u16 dura, u16 lossCount, u8 attr0, u8 attr1, u16 lossDura, u16 kind}` (`attr0=0x00` when `lossCount>0` = Impact/Blunt e.g. `em044_00`/`em045_04`; `0x01`=Cut; `0x7e`=Any) `[C, 138/138]` |
 
-File sizes vary per monster (1018..1966 B sampled); the runtime class is only 0x128 B, so the file is parsed by dedicated loader code, not mapped 1:1 onto the class [B].
+File sizes vary per monster (all `138/138` files decoded sequentially to EOF); the runtime class is `0x128 B` and is populated by the dedicated streaming loader `rEnemyDtTune::load` (`0x57740..0x587ac`), not mapped 1:1 onto the class `[C]`.
 
-## Part durability block (fixed 80 B at 0x3C) [C 138 files, 2026-10-26]
+## Part durability block (fixed 80 B at `0x3C..0x8B`) [C, 138/138 — ARM32 `0x57740` / `0x97ddc`]
 
-GU uses one durability value per part for both flinch and break (`MHGU-private/.../mhxx-wiki/text/1862.txt:174`). Sources: `.tmp/reports-rds/gu-break-values.md` and its review `.tmp/reports-rds/rev-gu-break-values.md` (loader `0x57740` reads exactly 80 B after the 4-byte HP).
+Loader `0x57740` reads `u32 baseHp` at `0x38`, then **8 contiguous 10-byte part-durability slots** at `0x3C..0x8B` (`dtt+0x04`), followed by `buf[0x08]` bytes of `extraBytes` damage-bucket tags (`dtt+0x08`) starting at `0x8C`:
 
-- 0x3C: `{u16 胴 durability, u16 unknown}`.
-- From 0x40: 10-byte entries `{u16 prefix, u16 marker, u16 kind [U], u16 durability, u16 tailFlag}`. Prefix/marker is usually `0, 0xFFFF` but deviates in 44/138 files (`0xFF7E`, `0x0AFF`, `0x0000`). The block size cuts an 8th entry at 0x86.
-- A sever entry has prefix `0xFF01` and is an ordinary 10-byte entry whose own durability is the sever value. In 49/49 files it immediately follows the entry with tailFlag = 1; elsewhere it can sit at any entry index (em027 e2, em032 e3, em043/em080 e6). Monsters without a severable tail have none (em011 Kirin).
-- em001 Rathian: 胴 140, then 100, 100, 180, 180, 90, 190, 150 (kinds 2,4,4,3,3,1,1), sever 230. em002 Rathalos: 胴 150, then 100, 100, 190, 190, 90, 230, 120, sever 320. em007 Diablos: 350 + 150, 150, 250, 250, 150, 250, 250, sever 500. All match the wiki multisets. Entry → part order [B] (翼L, 翼R, 脚L, 脚R, 首, 头, 尾 for em001).
+```
+slot[0..7] @ 0x3C + s*10 (10 B each):
+  +0x00 u16 dura       flinch/break base durability (GU shares one base value for flinch & break)
+  +0x02 u16 lossCount  number of parts-loss / break-drop stages (0 = non-severable/non-loss)
+  +0x04 u8  attr0      damage-type requirement when lossCount > 0 (0x00=Impact/Blunt e.g. em044_00/em045_04, 0x01=Cut, 0x02=Shot, 0x04=Fire e.g. em076_00, 0x7E=Any, 0xFF=unused)
+  +0x05 u8  attr1      secondary damage-type requirement (0xFF=unused)
+  +0x06 u16 lossDura   sever / parts-loss damage pool durability
+  +0x08 u16 kind       part category enum (0=none, 1=head_neck, 2=torso_back, 3=wing_leg, 4=tail)
+```
+
+> **2026-12-06 Erratum (supersedes old 2026-10-26 `+4 B` draft)**: Earlier drafts misread `0x3C..0x3F` as `{u16 torso, u16 unknown}` and started 10-byte entries at `0x40`, shifting all 8 slots by `+4 B` and truncating slot 7 at `0x86` (archived in `08-failure-modes.md #79`). Direct ARM32 consumer verification (`0x97ddc`) and full `138/138` decoding (`build-monster-parts-kb.mjs` / `build-monster-tuning-kb.mjs`) confirm the continuous `0x3C + 10*s` layout with zero truncation.
 
 ## Meat table — locate rule [C per monster]
 
@@ -42,16 +49,15 @@ arc, so the grid cannot start earlier). Each row = 9 × u8 + 1 pad byte:
 cut, impact, shot, fire, water, ice, thunder, dragon, ko, pad
 ```
 
-**Column order note [Main/RevHitzones]:** within the element block it is fire, water, ice, thunder (not fire/water/thunder/ice) — the order above matches `mhgu.db monster_damage` columns (fire, water, ice, thunder, then dragon, ko). Earlier drafts swapped ice/thunder; wiki pages citing dttune must use the db order shown here.
+**Column order note (`[C]`, Main/RevHitzones):** within the element block it is fire, water, ice, thunder (not fire/water/thunder/ice) — the order above matches `mhgu.db monster_damage` columns (fire, water, ice, thunder, then dragon, ko). Earlier drafts swapped ice/thunder; wiki pages citing dttune must use the db order shown here.
 
 Value ranges [C, byte-verified em003 Chameleos]: element columns 0..100, but the **KO column can exceed 100** (Chameleos head ko=150) and pads are 0/100/200/255 — a "values ≤ 100" assumption is wrong for this file family.
 
-**Conditional layers [C, byte-verified em003/em081/em019/em011]**: after the base 8×10 group there can be more groups of 10-B rows at `meatStart + 80·k` (em003 layer 2 @0xDC = base 0x8C + 0x50, re-read 2026-10-26 — the old text said 0x10C, which is row 5 of that same group and not on the 80-B grid; em081 layer 2 @0xDE; em019 table is 15 rows so layer 1 is truncated at 0x124 with the pre-float record `00 00 32 3c 28 14 0a 23 19 00`). A layer is **per-part conditional overrides**, not a whole-body state snapshot: em019 layer 1 = 6 Guarding rows + 1 Break row; em020 layer 1 carries only Skull-Shell/Softshell slots. Empty slots take three forms: all-`0x64`, all-zero, or copy-of-base. `db` conditional rows (`Head (Enraged)` etc.) correspond to these layers — Kirin layer 1 row 0 `40/40/35/5/5/5/0/5/100` = db `Head (Enraged)` exact. Which byte/timer selects a layer at runtime is unknown [U].
-
-**How to locate the table in a new file** (decoder rule, 138/138 extracted arcs):
-1. Scan byte offsets 0x8C..0x94 and take the first 10-byte window where all 8 rows satisfy: cut/impact/shot ≤ 200, fire/water/ice/thunder/dragon ≤ 100, ko ≤ 200, and row 0's cut ≥ 1. Do **not** start at 0x8A: in 10 arcs (em008_00, em009_00, em010_00, em012_00, em017_00, em020_00, em030_00, em066_00, em066_04, em069_00) the 0x8A window is a 2-byte-shifted grid that also satisfies a value gate and steals the hit (2026-10-26 fix in `MHGU/tools/mhgu/dttune.mjs`). The `02 00`/`04 00`/`00 00` u16 at 0x8A is the *kind* field of the truncated 8th durability entry, not grid data.
-2. Confirm row 0 against db `monster_damage` Head row; filler rows (all-100) follow the real rows. em012_00 (Lao-Shan Lung) proof: the 0x8A window reads 2/0/28/21/30/20/5/5/15 and matches 0 db rows, while 0x8C reads 28/21/30/20/5/5/15/20 = db row 136 (Head) and rows 1..7 reproduce db 137/138/139/140/141 + 142, plus one extra row 32/37/25/20/5/5/15/20 that has no db counterpart. The physical cap must stay at 200, not 255: 0xFF is the durability-marker byte that sits right in front of the grid (ems099_00 @0x8C `7e ff`, em045_00 @0x8C `01 00 ff`), and a ≤ 255 cap puts 64 large arcs on a shifted 0x8C window.
-3. Walk further groups at +80 B; emit every group (`meatLayers` in decoder JSON); rows are tagged `_form`: `empty-100` / `empty-zero` / `copy-of-base` / `values`. A group that is only empty slots is the fill region, not a layer (em022_00/em088_00 all-0x64 from base+0x50 to the float block, em012_00 all-zero from 0xDC); a real layer may be mostly empty with one overridden part (em012_00 row 3, em020_00 rows 2 and 6, em087_00 row 6).
+**Conditional Layer 1 & Exact Stream Rule [C, 2026-12-06 — ARM32 `0x5784c..0x57910` / `0xbabb8`]**:
+1. **Exact base offset (zero heuristic scanning)**: `meatBaseOff = 0x8C + buf[0x08]` (`138/138` exact across all 94 large + 43 small + embedded `ems099_00`; observed `0x8C ×70, 0x8E ×49, 0x8F ×18, 0x90 ×1`). Layer 0 is ALWAYS `80 B` (`8 × 10 B`).
+2. **Exact Layer 1 flag**: `buf[0x12]` (`obj+0x102`) is an inverted presence byte (`0 = present`, non-zero = absent). Whenever `buf[0x12] === 0`, the loader unconditionally reads **exact `80 B` (`8 × 10 B`)** at `meatBaseOff + 80` into `[this+0x74]` (`0x578d4..0x57910`). Never terminate early on zero-physical middle rows (`em080_04 L1[2..5]` before active `L1[6..7]`, `em019_00 L1[7]`) or `cut > 200` (`em087_00 L1[7] cut=250`).
+3. **Header-present vs active-override count**: `69/94` large monsters set `buf[0x12] === 0` (`has_meat1 = 1` in `gu-dttune-rage-exhaust-all.tsv`), while `2` of them (`em022_00`, `em088_00`) fill all 80 B with `0x64` (`empty-100`), leaving `67/94` large monsters with non-empty Layer 1 overrides in `gu-dttune-meat-layers-all.tsv`.
+4. **Runtime switching (`0xbabb8` / `0xbab88`) [C]**: Per-species C++ code swaps individual rows from `L1[src]` into active slot `dst` via `0xbabb8(em, dst, src)` and resets via `0xbab88(em, row)` (e.g., `em081_04` Boltreaver uses `L0` as mid-stage Green Charge, `L1[3/4/5]` for uncharged, and `L1[0/1/2]` for Blue Overload).
 
 Observed base starts (138 arcs of `.tmp/mhgu/emall/enemy/dt_tune/`): 0x8C ×70, 0x8E ×49, 0x8F ×18, 0x90 ×1 — em011 0x8C, em001/em002/em043/em013 0x8E, em024/em027/em057 0x8F, em003 0x8C, em049_00 0x90 (the only 0x90). Rathian row 0 @0x8E = `90 80 70 00 0F 0F 14 23 64 64`. The extra 0/2/3/4 bytes before the grid are the sever entry (`01 ff` = 0xFF01) and deviant entry tails (`7e ff` = 0xFF7E in ems099_00, `01 00 ff` em045_00, `01 7e ff` em007_04).
 
@@ -63,17 +69,28 @@ Known value outliers vs db (impact column only, likely db/romfs revision drift [
 
 The `pad` byte is **not** constant 100: 1561 of the 1640 located rows carry 100, and 15 arcs deviate — 0 (em012_00, em084_00, ems099_00, and rows of em019_04/em058_00/em062_00/em066_00/em066_04/em087_00/em088_00), 120 (em055_00, em070_00), 130 and 150 and 200 (em070_00), 200 (em003_00, em067_00), 255 (em003_00 layer rows), 10 (ems045_00 layer). Semantics unknown [U] — it is **not** a usable locator signal and must not be gated.
 
-## Rage / staggered float region [B]
+## Complete Post-Meat Stream Blocks (`rEnemyDtTune::load` `0x57740..0x587ac`) [C, 2026-12-06 — 138/138 EOF Exact]
 
-4-byte slots; each f32 value sits at `slot+2` (u32 at slot = bits<<16). Values (em001): 500, 6000, 1500, 1500, 300, 7000, 3000, 3000, 300, 6000, 1000, 1000, then 600, 1100, 2500, 5000, 800, 1400, 3000, 5000, zeros, 600, 1100, 2500, 5000. Fatalis: 10000, 15000, 6000, 6000, 800, 1700, 2400, 3500 ×4 blocks. Semantics unknown [U] — nothing byte-matches db status values.
+`dtt = [rEnemyDtTune + 0x64]` (returned by `0x71078`). Every block after Layer 0 (`+0x0C`, always `80 B` at `0x8C + buf[0x08]`) and Layer 1 (`+0x10`, exact `80 B` iff `buf[0x12] === 0`; **never stop early on zero-phys rows like `em080_04 L1[2..5]` or `cut>200` like `em087_00 L1[7]`**) is read sequentially with zero heuristic scanning:
 
-## Action/flag pair table (em001) [B]
+| `dtt+off` (`obj+off`) | Guard byte | Stream size | Verified Consumer & Layout `[C]` |
+|---|---|---|---|
+| `+0x14` (`+0x78`) | `h(0xF9) > 0` | `n × 32 B` | Sense/detection table (`0x71144 -> 0xc3144`: `u32 type, u32 unk, 4×f32 dist_cm, 4×u16 angle`) |
+| `+0x18` / `+0x1C` | `h(0xFA/FB) > 0` | `n×16 B` / `n×12 B` | AI distance tiers `4×f32` (`0x71164 -> 0x8e144`) & offset `vec3` (`0x71190`) |
+| `+0x20` / `+0x24` | `h(0x103/106)==0` | var | Enmity/target selection tables 1 & 2 (`0xbadac`, `0xbbf98`) |
+| **`+0x28` (`+0x8C`)** | **`h(0x112)==0`** | **`124 B`** | **Rage table**: `+0 s16 thresh` (`0xbcc8c`), `+2 s16 durF` (`0xbcf1c`), `+4 f32 speedMult` (`0xb0bd4`/`0xc05e0`), `+8 f32 atkMult` (`0xc05bc`), `+0xC f32 defMult` (`0xc05d0`), `+0x10 10×f32 hpMults[0..9]` (`0xbcc94`), **`+0x38 17×f32 deviantLvlMults[0..16]`** (`0xbcca4..0xbccd8`, applied when `variant==4`) |
+| `+0x2C` (`+0x90`) | `h(0x113)==0` | `4 B` | `f32 speedMultState5cdc2` (`0xafd30..0xafd98`; present on `6/138` monsters) |
+| **`+0x30` (`+0x94`)** | **`h(0xFC) != 0`** | var | **Exhaust & Stamina** (`0x711e8`): `+0 s16 exhaustDurF` (`0xbd1ec`, Hyper adds `StaminaTimeVal*60` at `0xbd21c`), `h(0xFD)` stamina tier arrays (`0x82cfc`), `h(0xFE)` action-drain records `{u8 actSt, u8 actNo, s16 delta}` (`0x756d4`) |
+| **`+0x34..0x4C`, `+0x54`** | **`h(0x114..11A,11C)==0`** | `16 / 12×6 / 14 B` | **8 Status Thresholds** (Poison/Sleep/Para/KO/Exhaust/Mount/Jump/Blast; `921` active slots across `138` files, `139` on odd byte offsets; **`717 / 728` = `98.49%`** vs `mhgu.db` incl. 5 floor-truncations, remaining 11 verified ROMFS ground-truth) |
+| **`+0x50` (`+0xB4`)** | **`h(0x11B)==0`** | **`12 B`** | **Capture & Limp Table** (formerly unknown "non-record slot S before Blast"!): `+0 u16 tranqThresh` (`0xa3838`, `150` or `0xFFFF`), `+2..+11` 5 rank pairs `{s8 limpPct, s8 capturePct}` (`0xbeecc` / `0x81b44`, `-1` = uncapturable) |
+| **`+0x58` (`+0xBC`)** | **`h(0x11D)==0`** | `0..4 × 6 B` | **Trap & Flash Durations** (`{s16 normal, s16 enraged, s16 exhausted}`): `s0` Pitfall/Vine (`0xc0654`), `s1` Flash (`0xa1b44`), `s2` Shock (`0xc0654`), `s3` non-diminishing special |
+| `+0x64..0x74` | `h(0xFF..101)` | var | Mount windows/seats/params (`0xb1a2c`/`0xb18f8`/`0xb1b44`) & Hunter/Prowler pin escape tables (`0xc82a0`) |
+| `+0x78` (`+0xDC`) | `h(0x124)==0` | `128 B` | Rage2 table (`0xbcfc0`; `0/138` retail, positive-control verified in `--selftest`) |
+| `+0x7C..0x8C` | always | `20 B` | 5 trailing scalars (`f32, f32, f32, u32, u32`; `+0x80` radius scale `0x67d10`, `+0x8C` `0x99760`) |
 
-54 entries × 4 B = (u16 id, u16 0xFFF3 | 0xFFF8), ids 0x0907..0x7B07 — resembles an action/motion-id table with a per-entry flag (−13/−8 as s16). Semantics unverified.
+## Status thresholds (`dtt+0x34..0x4C`, `+0x54`) `[C]`
 
-## Status thresholds — locate rule [C per monster]
-
-Variable block (0x1F4/0x22F/0x351/0x35C/0x3A1/0x4E8 observed; sometimes absent, e.g. em087_00 and the `ems*` small-monster arcs — `.tmp/reports-dsv/stat-ofs-E.md` §0), variable length and stride. Records for a subset of Poison, Sleep, Para(ylsis), KO, Exhaust(ion), Mount, Jump, Blast (db `monster_status` order; statuses that are db-zero rows may have no active record, and a db row may be absent from the file). A "missing" record is usually a **locator** miss, not an absent record: em027 Teostra does carry Sleep @0x22F (`200/600/5/2400/100/600`, db-exact) behind its odd-aligned base 0x21F, and em013 Fatalis carries a full 6-record block @0x232 although db has no `monster_status` rows for emid 13 at all (`.tmp/reports-rds/rev-stat-ofs-C.md` #8, `rev-stat-ofs-B.md` C2/C4).
+Variable-offset sequential blocks governed deterministically by inverted presence flags `buf[0x24..0x2A, 0x2C] === 0` (`rEnemyDtTune::load` `0x57740..0x587ac`, `921` active slots across `138/138` files, `139` on odd byte offsets — e.g. `em027` Teostra Sleep at odd offset `0x22F`, `em013` Fatalis carrying a 6-record block at `0x232` despite having no `mhgu.db` `monster_status` rows, and `em087_00`/`ems*` omitting status blocks via presence flag `1`). Order: Poison, Sleep, Paralysis, KO, Exhaustion, Mount, Jump, Blast.
 
 Record shape (12 B = 6 × u16):
 
@@ -86,39 +103,28 @@ u16 increase     build-up growth per application (db `increase`)
 u16 max          build-up cap (db `max`)
 ```
 
-**A/B semantics [C for Exhaust/Poison, [U] elsewhere]**: the GU walker ticks the per-status f32 timer at X+0x5D88 down by dt·1.0 (`0xa3bc8 bl 0x72128` with `vmov.f32 s0,#1`), and when the timer reaches 0 the counter loses B and the timer reloads A (`0xa3be4 sub`, `0xa3c00 vstr`; exhaust instance `0xa3b88..0xa3c04`, poison instance `0xa3a60..0xa3a8c` — `.tmp/reports-rds/rev-gu-stamina.md` §H, re-disassembled 2026-10-26). So A = decay period in frames, B = points removed per period; A=0/B=0 (Mount/Jump/Blast in em001) makes the tick fire every frame and remove nothing, i.e. no decay [B]. Whether Sleep/Para/KO/Mount/Jump consume A/B the same way is not disassembled [U].
+**A/B semantics** (`[C]` for Exhaust/Poison; `[U]` for other statuses): the GU walker ticks the per-status f32 timer at X+0x5D88 down by dt·1.0 (`0xa3bc8 bl 0x72128` with `vmov.f32 s0,#1`), and when the timer reaches 0 the counter loses B and the timer reloads A (`0xa3be4 sub`, `0xa3c00 vstr`; exhaust instance `0xa3b88..0xa3c04`, poison instance `0xa3a60..0xa3a8c` — `.tmp/reports-rds/rev-gu-stamina.md` §H, re-disassembled 2026-10-26). So A = decay period in frames, B = points removed per period; A=0/B=0 (Mount/Jump/Blast in em001) makes the tick fire every frame and remove nothing, i.e. no decay `[B]`. Whether Sleep/Para/KO/Mount/Jump consume A/B the same way is not disassembled `[U]`.
 
 **A/B note [B]**: A/B are **not constant** per monster, so they are not a shape gate. Across the full 89 arcs with a non-trivial db Poison row (88 strict db matches + em030_00, whose file initial reads 27 against db 30) the observed (A,B) pairs are 600/5 ×44, 300/10 ×17, 600/10 ×17, 150/10 ×1, 300/5 ×10 (`.tmp/reports-rds/rev-ab-doc.md` #3, byte-granular sweep — the earlier 70-record figures came from a u16-grid scan); in em001 the Mount/Jump/Blast records carry 0/0. A gate on 600/5 keeps only the 44 records that carry exactly that pair (45 of 89 rejected), and em004 then loses 7 of 8 records while em011 drifts into float data and "finds" an invented Blast.
 
 Extras that break a fixed stride:
 - **Poison trailing pair**: 2 extra u16 after the Poison record, value varies per monster ([5,120] em001/em002; [10,300] em011/em024; [5,60] em027/em057; [8,60] em043).
-- **Non-record slot before Blast (S)**: 12 B of `0x0096` + 10 tuning u8, or a `ff ff`-led filler (em027 @0x26B `ff ff 10 ff 0c ff 0c ff 08 ff 08 ff`; em011 @0x234; em024 @0x3A9) — a slot, not a sextet: skip it by position, never parse it. S = 1 in 31 of the 32 block-bearing arcs of the em060..em088 slice, S = 0 only in em088_00 (`.tmp/reports-dsv/stat-ofs-E.md` §1). Earlier drafts called these "placeholder records" and put em027's slot at 0x26F — it starts at 0x26B (`.tmp/reports-rds/rev-stat-ofs-C.md` Difficulties).
+- **Capture/Limp slot before Blast (`dtt+0x50`, `buf[0x2B]==0`) [C, 2026-12-06]**: Previously labeled "non-record slot S before Blast" (`12 B` of `0x0096` + 10 tuning u8 or `ff ff`-led bytes), now verified via ARM32 `0xa3838` / `0xbeecc` / `0x81b44` as the **Capture & Limp Table**: `{ u16 tranqThresh, 5 × { s8 limpPct, s8 capturePct } }` (`-1` / `0xFF` = uncapturable, e.g. Elder Dragons). Present iff `buf[0x2B] === 0` (`S = 0` in `em050_00`, `em058_00`, `em088_00`).
 - **em043 Blast is standard, not compact [C]**: em043_00 and em043_05 both carry the normal 7-u16 shape at 0x54C — `82 00 00 00 00 00 00 00 2d 00 06 04 2c 01` = `130/0/0/0/45/1030` plus damage u16 `2c 01` = 300 @0x558. The old "5-u16 `130/0/45/1030/300`" reading dropped the two zero u16; no shortened variant exists (`.tmp/reports-rds/rev-ab-doc.md`, secondary note; bytes re-read 2026-10-26).
 - **Blast damage [C]**: with the standard 6×u16 Blast record, the next u16 after the record is db `damage` (em001 100, em011 100, em024 100, em027 100, em057 100; em043 300 @0x558). 6/6 db Blast-damage values reproduced.
 
-**How to locate/parse the block in a new file** [B]: scan **byte** offsets — every offset, not the u16 grid — for the Poison record shape (initial = db `initial`, duration = multiple of 60, plausible increase/max, A/B unrestricted — they are per-monster, see the A/B note) confirmed against db values. **18 of the 89** db-verified Poison records start on an odd byte offset (em024_00 0x351, em027_00 0x21F, em057_00 0x3A1, em063_00 0x2F5, em071_00 0x329, em080_00 0x34B, em086_00 0x1F7, … — full list `.tmp/reports-rds/rev-ab-doc.md` #10), so a u16-grid scan is blind to them; most index entries with `layout: "raw"` / `status: null` are such misses rather than missing blocks (em087_00 is the one block-less arc of the em060..em088 slice).
+**Stream rule (replaces legacy heuristic scan) [C, 2026-12-06]**: Parse directly through `rEnemyDtTune::load` (`0x57740..0x587ac`) using `buf[0x08..0x34]` counts and inverted presence flags (`build-monster-tuning-kb.mjs:parseDtTune`, `138/138` EOF exact, zero heuristic scanning). Odd byte offsets (139/921 active status slots across 138 files) occur naturally because preceding byte-granularity blocks are unaligned. Where a monster's Blast slot is disabled or `mhgu.db` Blast row is all-zero (`em088_00`, `em084_00`), do not treat placeholder bytes as active Blast damage.
 
-**Block-start marker — a hint, never the rule [C]**: in most non-Fatalis arcs the 4 bytes immediately before the block read `ff ff ff 00` (em014_00 0x262..0x265, base 0x266), but the pattern is **not unique**: a non-Fatalis file carries 3 hits (em014_00 @0x219 / 0x262 / 0x369) and only the middle one precedes the base — the others sit inside `ff ff ff ff 00 00 00 00` runs. The Fatalis family has **no** marker in front: em013_00 starts its first record at 0x232, right after three f32 `1.0` (`00 00 80 3f` @0x226/0x22A/0x22E), and its single `ff ff ff 00` hit (@0x35F) is a decoy. em011_00 is the same shape (no pad; poison follows ten 1.0 floats). Use the marker only to confirm a base already found by content (`.tmp/reports-rds/rev-stat-ofs-A.md` Errata 1, `rev-stat-ofs-B.md` C1b/C2b).
+## Cross-check verdict (`2026-12-06` full `138/138` `[C]`)
 
-**Offset-shift rule once `p` = Poison start is known [C]**: `blast = p + 16 + 12·(N + S)` and `damage = blast + 12`, where N = the 12-B records physically present after the poison pair (Sleep/Para/KO/Exhaust/Mount/Jump in that order, an absent status costing 0 B — em084_00 carries one leftover record although its db has only Poison) and S = the non-record slot above (1 normally). With S = 1 this is the convenient `blast = p + 28 + 12·N` (em001_00 p=0x35C, N=6 → blast 0x3C0, damage 0x3CC). S = 0 occurs in em050_00 and em058_00 (`.tmp/reports-rds/rev-stat-ofs-D.md`, 13 of that slice's 15 arcs have S = 1) and em088_00 (p=0x340, N=6 → blast 0x398 `130/0/0/0/50/1030`, damage 0x3A4 = 100), where `p + 28 + 12·N` would land on the damage u16 (`.tmp/reports-dsv/stat-ofs-E.md` §1, re-read from bytes). So never use the S = 1 shortcut as a locator. Where the emid's db Blast row is all-zero (em088, em084) the pair at that position is a disabled default and must not be ported. Walk records sequentially, skipping the poison trailing pair and the S slot, until Blast. Validate every record against db before citing.
-
-Values that exist are db-exact across all 6 monsters checked (108/108 initial+increase+max, 18/18 durations = db s×60).
-
-## After the status block [U]
-
-Motion/part tuning: u8 runs (the 12-B S slot itself reads as one — `150 0 20 25 16 22 16 22 14 18 14 18` @0x3B4 em001), staggered f32s (multipliers like 1.25/1.1/1.05/1.5/3/0.5/2 @0x1B6..), record structures with float pairs, all unverified against db. See decoder `--raw` dump for exact bytes.
-
-## Cross-check verdict
-
-| Item | dttune | mhgu.db | Verdict |
+| Item | dttune (`rEnemyDtTune::load`) | `mhgu.db` / ARM32 | Verdict |
 |---|---|---|---|
-| base HP | 0x38 u32, fixed | monsters.base_hp | **8/8 exact** — fixed offset, cite [C] freely |
-| meat | 8×10 @ 0x8C/0x8E/0x8F/0x90, per-monster, + conditional layers at +80·k; same grid in all 44 small-monster arcs | monster_damage rows (large monsters only — db has none for emid > 4000) | base rows + per-part conditional layers both stored; decoder `--db` locates & matches the base table for every large arc (93/94 offsets agree with `monster-dttune-index.json`, the 94th is em087_00 which the index still lists as null); 2 known impact outliers (em024 Wings 20 vs 15, em057 Tail Tip 20 vs 19); small-monster rows validated against Rise's `emsNNN_00_meat_data.user.2` (18/25 sampled arcs 9/9); cite [C] **per monster** with located offset; conditional layers are per-part overrides (not whole-body states), and a fill-only group is not a layer |
-| status | variable block 0x1F4..0x4E8, per-monster (base may be odd) | monster_status rows | decoder `--db` locates & matches 6/6 monsters with db rows (all records + durations + Blast damage); em013's 6-record block @0x232 is rejected as a *db match* only because emid 13 has no db rows at all; cite [C] **per monster** after location+match |
-| conditional-state meat | conditional layers at +80·k (per-part overrides) | monster_damage "Enraged"/"Wind Barrier"/"Charged" rows | **stored** — layer rows byte-match db conditional rows (Kirin L1 = Head (Enraged) exact); cite [C] per matched layer |
-| rage/tuning floats | 0xE6+ | — | no db counterpart found [U] |
-
-`mhgu.db` values are reproduced by the romfs file byte-for-byte wherever a table exists and was located — but because offsets and record sets are per-monster variables, only base HP is [C] without per-monster verification. Index of per-monster offsets: `docs/data/json/monster-dttune-index.json`. Decoder confidence model: without `--db`, located meat/status are positional candidates (`poison?` naming, no db claims); with `--db --emid N`, records get `dbMatch` flags, status names are only assigned on value match, and a candidate block with 0 matching records is reported as rejected.
+| base HP | `0x38` `u32`, fixed | `monsters.base_hp` (`14/93` db drifts!) | **`[C]` ROMFS ground-truth** (`138/138`; never trust `mhgu.db` alone) |
+| part durability | `0x3C..0x8B` `8 × 10 B` continuous (`0x97ddc`) | `build-monster-parts-kb.mjs` | **`[C]` `138/138`** (old `+4 B` draft superseded) |
+| meat L0 & L1 | `L0 @ 0x8C + buf[0x08]` (`80 B`); `L1` exact `80 B` iff `buf[0x12]===0` (`0x578d4`) | `monster_damage` + `0xbabb8` | **`[C]` `138/138`** (`69` header-present / `67` non-empty L1 on 94 large) |
+| rage / exhaust / capture / traps / mount / pin | Deterministic sequential blocks via `buf[0x08..0x34]` | ARM32 `0x57740..0x587ac` consumers | **`[C]` `138/138` exact EOF** (`build-monster-tuning-kb.mjs`) |
+| status (8 slots) | `buf[0x24..0x2A,0x2C]==0` (`921` active slots, `139` odd-aligned) | `monster_status`: `717/728` (`98.49%`, 5 floor truncs + 11 db drifts) | **`[C]` `138/138` exact EOF** |
+| open subfields | `dtt+0x2C` `[status+0x5cdc]==2` state name, `dtt+0x58.s3` item ID, `col9` byte semantics | — | **`[U]` explicitly tracked** |
 
 ## 批量生成器发布合同（2026-11-14）
 

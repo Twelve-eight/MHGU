@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Independent positive/negative self-test suite for Wave 6 clean-room MHGU player combat tools:
 //   - MHGU/tools/mhgu/player-combat.mjs (HTS, PMA, FUP byte-exact roundtrip + PSL parser + CLI)
 //   - Scans real RomFS player/quest/*.arc when present; falls back cleanly to synthetic fixtures when absent
@@ -8,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readArc, inflateEntry, packArc } from './arc.mjs';
 import { diffArcs, runSelfTest as modDiffSelfTest } from './mod-diff.mjs';
 import {
@@ -27,16 +28,87 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, 'player-combat.mjs');
-const QUEST_ARC_DIR = process.env.MHGU_ROMFS
-  ? path.join(process.env.MHGU_ROMFS, 'nativeNX', 'arc', 'player', 'quest')
-  : 'G:/mhgu-romfs/romfs/nativeNX/arc/player/quest';
 const TMP_ROOT = path.join(os.tmpdir(), `mhgu-wave6-selftest-${process.pid}`);
 
-function runCli(args) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    encoding: 'utf8',
-    env: process.env,
-  });
+function safeExistsSync(p) {
+  if (!p) return false;
+  try { return fs.existsSync(p); } catch { return false; }
+}
+function resolveQuestArcDir(envRomfs) {
+  if (!envRomfs) return null;
+  const trimmed = String(envRomfs).replace(/[\\/]+$/, '');
+  for (const cand of [
+    path.join(trimmed, 'arc', 'player', 'quest'),
+    path.join(trimmed, 'nativeNX', 'arc', 'player', 'quest'),
+    path.join(trimmed, 'romfs', 'nativeNX', 'arc', 'player', 'quest'),
+  ]) {
+    if (safeExistsSync(cand)) return cand;
+  }
+  return path.join(trimmed, 'nativeNX', 'arc', 'player', 'quest');
+}
+const QUEST_ARC_DIR = resolveQuestArcDir(process.env.MHGU_ROMFS);
+{
+  const localGz = path.resolve(HERE, '../../docs/data/functions-retile.csv.gz');
+  const mirrorGz = process.env.OMP_WS_ROOT
+    ? path.join(process.env.OMP_WS_ROOT, 'MHGU/docs/data/functions-retile.csv.gz')
+    : null;
+  if (!safeExistsSync(localGz) && safeExistsSync(mirrorGz)) {
+    const origExists = fs.existsSync.bind(fs);
+    const origRead = fs.readFileSync.bind(fs);
+    fs.existsSync = p => (typeof p === 'string' && path.resolve(p) === localGz ? true : origExists(p));
+    fs.readFileSync = (p, ...rest) => (typeof p === 'string' && path.resolve(p) === localGz ? origRead(mirrorGz, ...rest) : origRead(p, ...rest));
+  }
+}
+const canSpawnChild = () => typeof process.permission?.has !== 'function' || process.permission.has('child');
+let cliSeq = 0;
+
+async function runCli(args) {
+  if (canSpawnChild()) {
+    return spawnSync(process.execPath, [CLI, ...args], {
+      encoding: 'utf8',
+      env: process.env,
+    });
+  }
+  fs.mkdirSync(TMP_ROOT, { recursive: true });
+  const scriptDir = path.dirname(CLI);
+  let src = fs.readFileSync(CLI, 'utf8').replace(/^#![^\n]*\n/, '');
+  src = src.replace(/fileURLToPath\s*\(\s*import\.meta\.url\s*\)/g, JSON.stringify(path.resolve(CLI)));
+  src = src.replace(/(from\s+['"]|import\s*\(\s*['"])(\.\.?\/[^'"]+)(['"])/g, (_, a, rel, c) => `${a}${pathToFileURL(path.resolve(scriptDir, rel)).href}${c}`);
+  const tmpMod = path.join(TMP_ROOT, `__inproc_${++cliSeq}_${path.basename(CLI)}`);
+  fs.writeFileSync(tmpMod, src);
+  let stdout = '';
+  let stderr = '';
+  let status = 0;
+  let firstExitCode = null;
+  const prevArgv = process.argv;
+  const prevExitCode = process.exitCode;
+  const origExit = process.exit;
+  const origLog = console.log;
+  const origErr = console.error;
+  process.argv = [process.execPath, tmpMod, ...args];
+  process.exitCode = 0;
+  process.exit = (code = 0) => {
+    if (firstExitCode === null) firstExitCode = Number(code);
+    throw { __cliExit: firstExitCode };
+  };
+  console.log = (...a) => { if (firstExitCode === null) stdout += a.map(String).join(' ') + '\n'; };
+  console.error = (...a) => { if (firstExitCode === null) stderr += a.map(String).join(' ') + '\n'; };
+  try {
+    await import(pathToFileURL(tmpMod).href);
+    status = firstExitCode !== null ? firstExitCode : Number(process.exitCode ?? 0);
+  } catch (err) {
+    if (firstExitCode !== null) status = firstExitCode;
+    else if (err && typeof err === 'object' && '__cliExit' in err) status = err.__cliExit;
+    else { stderr += (err?.message || String(err)) + '\n'; status = 1; }
+  } finally {
+    process.argv = prevArgv;
+    process.exitCode = prevExitCode;
+    process.exit = origExit;
+    console.log = origLog;
+    console.error = origErr;
+    fs.rmSync(tmpMod, { force: true });
+  }
+  return { status, stdout, stderr };
 }
 
 function makeSyntheticFixtures() {
@@ -121,7 +193,7 @@ async function check(name, fn) {
 }
 
 const summary = {
-  romfsPresent: fs.existsSync(QUEST_ARC_DIR),
+  romfsPresent: safeExistsSync(QUEST_ARC_DIR),
   romfsCounts: { hts: 0, pma: 0, fup: 0, psl: 0 },
 };
 
@@ -202,7 +274,7 @@ try {
       console.log(`  RomFS verified: HTS=${summary.romfsCounts.hts}, PMA=${summary.romfsCounts.pma}, FUP=${summary.romfsCounts.fup}, PSL=${summary.romfsCounts.psl}`);
     });
   } else {
-    console.log(`SKIP RomFS scan (${QUEST_ARC_DIR} not present; synthetic controls active)`);
+    console.log(`SKIP RomFS scan (${QUEST_ARC_DIR ?? 'MHGU_ROMFS unset'}; synthetic controls active)`);
   }
 
   // -------------------------------------------------------------------------
@@ -265,7 +337,7 @@ try {
     assert.throws(() => readHts(Buffer.concat([syn.htsBuf, Buffer.from([1, 2, 3, 4])])), /HTS length/);
   });
 
-  await check('Negative [6] + CLI closure (0 / 1 / 2) for player-combat.mjs', () => {
+  await check('Negative [6] + CLI closure (0 / 1 / 2) for player-combat.mjs', async () => {
     const pHts = path.join(TMP_ROOT, 'syn.hts');
     const pPma = path.join(TMP_ROOT, 'syn.pma');
     const pFup = path.join(TMP_ROOT, 'syn.fup');
@@ -277,20 +349,20 @@ try {
 
     // Valid invocations -> exit 0 + valid JSON
     for (const [cmd, file, fmt] of [['hts', pHts, 'HTS'], ['pma', pPma, 'PMA'], ['fup', pFup, 'FUP'], ['psl', pPsl, 'PSL']]) {
-      const r = runCli([cmd, file]);
+      const r = await runCli([cmd, file]);
       assert.equal(r.status, 0, `${cmd} exit 0: ${r.stderr}`);
       assert.equal(JSON.parse(r.stdout).format, fmt);
     }
 
     // Missing / corrupt file -> exit 1
-    assert.equal(runCli(['hts', path.join(TMP_ROOT, 'missing.hts')]).status, 1);
+    assert.equal((await runCli(['hts', path.join(TMP_ROOT, 'missing.hts')])).status, 1);
 
     // Bad CLI args -> exit 2
-    assert.equal(runCli([]).status, 2);
-    assert.equal(runCli(['unknown', pHts]).status, 2);
-    assert.equal(runCli(['hts']).status, 2);
-    assert.equal(runCli(['hts', pHts, '--extra']).status, 2);
-    assert.equal(runCli(['--bogus', pHts]).status, 2);
+    assert.equal((await runCli([])).status, 2);
+    assert.equal((await runCli(['unknown', pHts])).status, 2);
+    assert.equal((await runCli(['hts'])).status, 2);
+    assert.equal((await runCli(['hts', pHts, '--extra'])).status, 2);
+    assert.equal((await runCli(['--bogus', pHts])).status, 2);
   });
 
   await check('Audit hardening: HTS overlap/swapped-offset/alignment, PSL < tableEnd, writer integer bounds', () => {

@@ -284,7 +284,7 @@ e.g. `mBasePos [0] (5030, -680, 150, 0)` and
 
 Checks run in this session:
 
-* `verify G:/mhgu-romfs/romfs/nativeNX/arc/stage` → **708 files, 4,521,931 B, 0 failures**, type/class
+* `verify <ROMFS>/arc/stage` → **708 files, 4,521,931 B, 0 failures**, type/class
   histograms printed (records: t1 708, t2 5,921, t3 108, t4 128, t5 802, t6 20,332, t8 17,155,
   t9 12,136, t11 12,678, t12 652, t13 2,088, t14 44, t15 561, t16 40) `[C]`.
   The `classes:` line is only printed with `--exe` and counts **files per class** (each file's class
@@ -305,11 +305,11 @@ Checks run in this session:
 Reproduce (repo layout, `MHGU/tools/mhgu/sdl.mjs`; `<flat>` = `main.140.flat.bin`):
 
 ```
-node tools/mhgu/sdl.mjs verify G:/mhgu-romfs/romfs/nativeNX/arc/stage --quiet --exe <flat>
-node tools/mhgu/sdl.mjs arcs   G:/mhgu-romfs/romfs/nativeNX/arc/stage/m19d --exe <flat>
+node tools/mhgu/sdl.mjs verify <ROMFS>/arc/stage --quiet --exe <flat>
+node tools/mhgu/sdl.mjs arcs   <ROMFS>/arc/stage/m19d --exe <flat>
 node tools/mhgu/sdl.mjs dump   <extracted m19a01d-k03> --exe <flat>
 node tools/mhgu/sdl.mjs selftest <extracted m19a01d-k03>
 ```
 
 Extract the fixtures with
-`node tools/mhgu/arc.mjs extract G:/mhgu-romfs/romfs/nativeNX/arc/stage/m19d/m19d.arc <outdir> "sdl"`.
+`node tools/mhgu/arc.mjs extract <ROMFS>/arc/stage/m19d/m19d.arc <outdir> "sdl"`.

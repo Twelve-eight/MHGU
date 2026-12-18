@@ -156,10 +156,19 @@ export function readLmt(buf, label = '<buffer>') {
   return { version, motions };
 }
 
-// Decoded keys for one track; null when the codec is not supported.
+// Decoded keys for one track; null when the codec is not supported, throws Error on truncated/misaligned key/bounds data.
 export function trackKeys(buf, track) {
   const d = DECODERS[track.type];
   if (!d || !track.byteSize) return null;
+  if (track.byteSize % d.size !== 0) {
+    throw new Error(`LMT track type ${track.type} byteSize ${track.byteSize} not divisible by stride ${d.size}`);
+  }
+  if (track.keyOffset < 0 || track.keyOffset + track.byteSize > buf.length) {
+    throw new Error(`LMT track type ${track.type} keys @0x${track.keyOffset.toString(16)}+${track.byteSize} exceed buffer (${buf.length} B)`);
+  }
+  if (d.bounds && (track.boundsOffset <= 0 || track.boundsOffset + 32 > buf.length)) {
+    throw new Error(`LMT track type ${track.type} bounds @0x${track.boundsOffset.toString(16)}+32 exceed buffer (${buf.length} B)`);
+  }
   const A = d.bounds ? [0, 1, 2, 3].map(k => buf.readFloatLE(track.boundsOffset + 4 * k)) : null;
   const B = d.bounds ? [0, 1, 2, 3].map(k => buf.readFloatLE(track.boundsOffset + 16 + 4 * k)) : null;
   const keys = [];

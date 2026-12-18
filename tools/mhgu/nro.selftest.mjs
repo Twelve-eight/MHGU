@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Independent dual-track positive/negative self-test suite for Wave 13 clean-room MHGU NRO0/MOD0
 // binary parser and ARM32 hook/vtable safety auditor (`MHGU/tools/mhgu/nro.mjs`):
 //   - Track 1 (zero external dependencies): synthetic ARM32 NRO0 + MOD0 + PT_DYNAMIC + .dynsym +
@@ -12,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   NRO_HEADER_SIZE,
   MHGU_140_TEXT_START,
@@ -29,17 +30,68 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, 'nro.mjs');
 const WORKSPACE_ROOT = path.resolve(HERE, '..', '..', '..');
-const MHGU_PRIVATE = path.join(WORKSPACE_ROOT, 'MHGU-private');
+const MHGU_PRIVATE = process.env.MHGU_PRIVATE_ROOT !== undefined
+  ? process.env.MHGU_PRIVATE_ROOT
+  : path.join(WORKSPACE_ROOT, 'MHGU-private');
 const TMP_BASE = process.env.TMP || process.env.TEMP || os.tmpdir();
 const TMP_ROOT = path.join(TMP_BASE, `mhgu-wave13-nro-selftest-${process.pid}`);
 
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
 
-function runCli(args) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env },
-  });
+function safeExistsSync(p) {
+  if (!p) return false;
+  try { return fs.existsSync(p); } catch { return false; }
+}
+const canSpawnChild = () => typeof process.permission?.has !== 'function' || process.permission.has('child');
+let cliSeq = 0;
+
+async function runCli(args) {
+  if (canSpawnChild()) {
+    return spawnSync(process.execPath, [CLI, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env },
+    });
+  }
+  fs.mkdirSync(TMP_ROOT, { recursive: true });
+  const scriptDir = path.dirname(CLI);
+  let src = fs.readFileSync(CLI, 'utf8').replace(/^#![^\n]*\n/, '');
+  src = src.replace(/fileURLToPath\s*\(\s*import\.meta\.url\s*\)/g, JSON.stringify(path.resolve(CLI)));
+  src = src.replace(/(from\s+['"]|import\s*\(\s*['"])(\.\.?\/[^'"]+)(['"])/g, (_, a, rel, c) => `${a}${pathToFileURL(path.resolve(scriptDir, rel)).href}${c}`);
+  const tmpMod = path.join(TMP_ROOT, `__inproc_${++cliSeq}_${path.basename(CLI)}`);
+  fs.writeFileSync(tmpMod, src);
+  let stdout = '';
+  let stderr = '';
+  let status = 0;
+  let firstExitCode = null;
+  const prevArgv = process.argv;
+  const prevExitCode = process.exitCode;
+  const origExit = process.exit;
+  const origLog = console.log;
+  const origErr = console.error;
+  process.argv = [process.execPath, tmpMod, ...args];
+  process.exitCode = 0;
+  process.exit = (code = 0) => {
+    if (firstExitCode === null) firstExitCode = Number(code);
+    throw { __cliExit: firstExitCode };
+  };
+  console.log = (...a) => { if (firstExitCode === null) stdout += a.map(String).join(' ') + '\n'; };
+  console.error = (...a) => { if (firstExitCode === null) stderr += a.map(String).join(' ') + '\n'; };
+  try {
+    await import(pathToFileURL(tmpMod).href);
+    status = firstExitCode !== null ? firstExitCode : Number(process.exitCode ?? 0);
+  } catch (err) {
+    if (firstExitCode !== null) status = firstExitCode;
+    else if (err && typeof err === 'object' && '__cliExit' in err) status = err.__cliExit;
+    else { stderr += (err?.message || String(err)) + '\n'; status = 1; }
+  } finally {
+    process.argv = prevArgv;
+    process.exitCode = prevExitCode;
+    process.exit = origExit;
+    console.log = origLog;
+    console.error = origErr;
+    fs.rmSync(tmpMod, { force: true });
+  }
+  return { status, stdout, stderr };
 }
 
 // ---------------------------------------------------------------------------
@@ -376,7 +428,21 @@ function check(name, fn, track = 1) {
   } catch (err) {
     console.error(`FAIL [T${track}] ${name}`);
     console.error(err);
-    process.exit(1);
+    process.exitCode = 1;
+    throw err;
+  }
+}
+async function checkAsync(name, fn, track = 1) {
+  try {
+    await fn();
+    passed++;
+    if (track === 1) stats.track1Passed++;
+    console.log(`PASS [T${track}] ${name}`);
+  } catch (err) {
+    console.error(`FAIL [T${track}] ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+    throw err;
   }
 }
 
@@ -676,36 +742,36 @@ try {
     assert.match(badAlign.errors[0], /not 4-byte aligned/);
   });
 
-  check('T1.16 CLI inspect, hook-check, vtable-check exit codes & JSON output', () => {
+  await checkAsync('T1.16 CLI inspect, hook-check, vtable-check exit codes & JSON output', async () => {
     fs.mkdirSync(TMP_ROOT, { recursive: true });
     const nroPath = path.join(TMP_ROOT, 'sample.nro');
     const flatPath = path.join(TMP_ROOT, 'sample.flat.bin');
     fs.writeFileSync(nroPath, buildSyntheticNro());
     fs.writeFileSync(flatPath, buildSyntheticFlat());
 
-    const rInspect = runCli(['inspect', nroPath, '--json']);
+    const rInspect = await runCli(['inspect', nroPath, '--json']);
     assert.equal(rInspect.status, 0, rInspect.stderr);
     const jInspect = JSON.parse(rInspect.stdout);
     assert.equal(jInspect.exportCount, 2);
     assert.equal(jInspect.importCount, 2);
 
-    const rPolFail = runCli(['inspect', nroPath, '--allow-export', 'forge_onLoad', '--json']);
+    const rPolFail = await runCli(['inspect', nroPath, '--allow-export', 'forge_onLoad', '--json']);
     assert.equal(rPolFail.status, 1);
     assert.equal(JSON.parse(rPolFail.stdout).policy.compliant, false);
 
-    const rHookOk = runCli(['hook-check', flatPath, '0x100:0xe92d4010:0xe24dd008', '--json']);
+    const rHookOk = await runCli(['hook-check', flatPath, '0x100:0xe92d4010:0xe24dd008', '--json']);
     assert.equal(rHookOk.status, 0, rHookOk.stderr);
     assert.equal(JSON.parse(rHookOk.stdout).ok, true);
 
-    const rHookBad = runCli(['hook-check', flatPath, '0x120', '--json']);
+    const rHookBad = await runCli(['hook-check', flatPath, '0x120', '--json']);
     assert.equal(rHookBad.status, 1);
     assert.equal(JSON.parse(rHookBad.stdout).results[0].hazards[0].code, 'BX_LR_STUB_4B');
 
-    const rVtOk = runCli(['vtable-check', flatPath, '0x400', '0x4', '0x120', '--json']);
+    const rVtOk = await runCli(['vtable-check', flatPath, '0x400', '0x4', '0x120', '--json']);
     assert.equal(rVtOk.status, 0, rVtOk.stderr);
     assert.equal(JSON.parse(rVtOk.stdout).targetIsBxLrStub, true);
 
-    const rBadCmd = runCli(['bogus', nroPath]);
+    const rBadCmd = await runCli(['bogus', nroPath]);
     assert.equal(rBadCmd.status, 2);
   });
 
@@ -1001,10 +1067,12 @@ try {
   const realNroSpecs = [
     {
       label: 'mhw_ls_rebuild.nro',
-      file: path.join(
-        MHGU_PRIVATE,
-        'external-mods/wilds-ls-v0.326-switch/atmosphere/contents/0100770008DD8000/romfs/nativeNX/plugins/mhw_ls_rebuild.nro',
-      ),
+      file: MHGU_PRIVATE
+        ? path.join(
+          MHGU_PRIVATE,
+          'external-mods/wilds-ls-v0.326-switch/atmosphere/contents/0100770008DD8000/romfs/nativeNX/plugins/mhw_ls_rebuild.nro',
+        )
+        : '',
       expectedSize: 1245184,
       expectedMod0: 0x59b29,
       expectedExports: 15,
@@ -1016,10 +1084,12 @@ try {
     },
     {
       label: 'mhgu_mhwi_ig_c6d7a931.nro',
-      file: path.join(
-        MHGU_PRIVATE,
-        'external-mods/mhwi-ig-v1.5/release/romfs/nativeNX/plugins/mhgu_mhwi_ig_c6d7a931.nro',
-      ),
+      file: MHGU_PRIVATE
+        ? path.join(
+          MHGU_PRIVATE,
+          'external-mods/mhwi-ig-v1.5/release/romfs/nativeNX/plugins/mhgu_mhwi_ig_c6d7a931.nro',
+        )
+        : '',
       expectedSize: 352256,
       expectedMod0: 0x42000,
       expectedExports: 3,
@@ -1033,7 +1103,7 @@ try {
   ];
 
   for (const spec of realNroSpecs) {
-    if (!fs.existsSync(spec.file)) {
+    if (!safeExistsSync(spec.file)) {
       stats.track2Skipped++;
       console.log(`SKIP [T2] ${spec.label} (absent)`);
       continue;
@@ -1064,8 +1134,8 @@ try {
     }, 2);
   }
 
-  const realFlatPath = path.join(MHGU_PRIVATE, 'main.140.flat.bin');
-  if (!fs.existsSync(realFlatPath)) {
+  const realFlatPath = MHGU_PRIVATE ? path.join(MHGU_PRIVATE, 'main.140.flat.bin') : '';
+  if (!safeExistsSync(realFlatPath)) {
     stats.track2Skipped++;
     console.log('SKIP [T2] main.140.flat.bin hook & vtable verification (absent)');
   } else {

@@ -1,8 +1,8 @@
 # MHGU MOD v212（模型）
 
-工具：`tools/mhgu/mod.mjs`（`info` / `obj`）。样本：雌火龙 em001_00/02/04、火龙 em002_00、角龙 em007_00、麒麟 em011_00，以及各自的 `_tail`。这些样本只放在 `MHGU-private/`，不入库。
+工具：`tools/mhgu/mod.mjs`（`info` / `obj`）。样本：雌火龙 em001_00/02/04、火龙 em002_00、角龙 em007_00、麒麟 em011_00，以及各自的 `_tail`。这些样本仅放在本地私有提取目录，不入库。
 
-> `emNNN` 对应关系：**em001 = 雌火龙（Rathian）**，**em002 = 火龙（Rathalos）**。本文旧版把 em001 写成「雄火龙」，是错的。依据：体型表逐槽比对 + `chS/arc/resident_chS.arc :: monsterName_chS` 槽 0（雌火龙）；同一对照见 `docs/wiki/monster-hitzones.md` §1、`docs/reference/formats/dttune.md`、`docs/reference/formats/rem.md`。
+> `emNNN` 对应关系：**em001 = 雌火龙（Rathian）**，**em002 = 火龙（Rathalos）**。本文旧版把 em001 写成「雄火龙」，是错的。依据：体型表逐槽比对 + `chS/arc/resident_chS.arc :: monsterName_chS` 槽 0（雌火龙）；同一对照见 [dttune.md](dttune.md)、[rem.md](rem.md)。
 
 ARC 类型哈希：MOD = `58a15856`，TEX = `241f5deb`，MRL = `2749c8a8`，LMT = `76820d81`，XFS = `7cd0e77e`。
 
@@ -23,16 +23,17 @@ ARC 类型哈希：MOD = `58a15856`，TEX = `241f5deb`，MRL = `2749c8a8`，LMT 
 | 112.. | u32 | 1000, 3000, 0x80000001, 0, 每只怪不同的计数 | [U] |
 
 - 材质名：每条 char[128]，名字与 MRL 的名字哈希对应。
-- 骨骼：每条 24 B {u8 id, u8 -, u8 parent, u8 child, f32, f32 length, f32[3] offset}，其后是局部矩阵数组、绝对矩阵数组（各为 骨骼数 × 64 B）。字段含义 [I]，待 LMT 渲染验证。
+- 骨骼：每条 24 B `{u8 fn_id, u8 parent, u8 mirror, u8 child, f32 unk, f32 length, f32[3] offset}`，其后是局部矩阵数组、**预合反量化逆绑定矩阵数组 `M_invRaw[i] = M_unquant · W[i]^{-1}`**（各为 骨骼数 × 64 B）及 256 B `remap[fn_id] -> bone_idx` 映射表 `[C, 2026-12-06]`。全 94 大怪 `3,711/3,711` 根骨骼 FK 与逆矩阵交叉最大误差仅 `0.000765 cm`、`remap` 100% 双射（`tools/mhgu/build-monster-kinematics-kb.mjs`）。**高危陷阱**：`em061_04` 大雪主（`12/29` 骨左右下标互换）与 `em066_04` 岩穿鬼蛙（`31/32` 骨数组倒序）相对原种存在 `bone_idx` 重排，跨变种绑定必须按 `fn_id` 对齐，严禁按 `bone_idx` 复用原种骨表。
 - 组：每条 32 B {u32 id, 3 × f32 0, f32[4] 包围球}。
 
 ## 网格记录（48 B）
 
 | 偏移 | 类型 | 含义 |
 |---|---|---|
+| `+0` | `u16` | **`drawFlag`** `[C, 2026-12-06]`：`0xefff` 等为可见渲染网格；**`0xe4c0` / `0x0000` 为纯阴影代理网格**（解析可见破坏对与 3D 几何轮廓前必过滤，已在 `tools/mhgu/mod.mjs` 暴露为 `drawFlag`）。另见 `m50_angry` 等怒纹自发光覆层材质（如 `em007_04`、`em032_04`、`em082_04`），切勿与普通实体部位破坏混为一谈。 |
 | +2 | u16 | 顶点数 |
-| +4 | u8 | 组 id |
-| +6 | u8 | 材质索引 |
+| `+4` | `u16` | 位打包：`group = u16@4 & 0xfff`（低 12 位为组 id），高 4 位为材质索引低 4 位（见 `tools/mhgu/mod.mjs`） |
+| `+6` | `u8` | 材质索引高 8 位：`material = (u16@4 >> 12) \| (u8@6 << 4)` |
 | +7 | u8 | LOD 位掩码（样本全为 0xFF） |
 | +10 | u8 | 顶点步长 |
 | +12 | u32 | 顶点起始号 |
@@ -64,11 +65,10 @@ ARC 类型哈希：MOD = `58a15856`，TEX = `241f5deb`，MRL = `2749c8a8`，LMT 
 | `14d40022`、`64593025` | IASkinTB4wt | 4 × u8 @+16 | w1、w2 = 2 × f16 @+24，w3 = 1 − 和 | [C] |
 | `db7da014` | IASkinBridge2wt | 2 × **u16** @+12/+14 | w1 = 1 − w0 | [C] 2026-10-26 更正：旧写法"2 × u8 @+12"错误——+13 字节在 em001 网格 7/8、em002 网格 4/5/6 全部为 0（u16 高字节），第二根骨在 +14（如 em002 39/38 尾尖骨对）。来源 `.tmp/reports-rds/em002-mesh-prep.md`，Main 复验 |
 | TB1wt | IASkinTB1wt | u8 @+6 | 无 | [C] |
-| `c31f201d`（步长 24） | IASkinTBN2wt | 2 × **f16** @+20 | w1 = 1 − w0 | 3 个模型 24/24：整数，小于 N，w0 < 1 时两骨不同；对照：按 u16 读，0/24 小于 N |
-| `b3921020`（步长 36） | IASkinTBNLA2wt | 2 × **f16** @+16 | w1 = 1 − w0 | 同上 |
-
-| `0cb68015`（步长 20） | IASkinBridge4wt | 4 × u8 @+8 | 4 × u8 @+12，和为 255（1226/1226） | 法线 10-10-10 unorm @+16（1226/1226） |
+| `c31f201d`（步长 24） | IASkinTBN2wt | 2 × **f16** @+20 | w1 = 1 − w0 | [C] 3 个模型 24/24：整数，小于 N，w0 < 1 时两骨不同；对照：按 u16 读，0/24 小于 N |
+| `b3921020`（步长 36） | IASkinTBNLA2wt | 2 × **f16** @+16 | w1 = 1 − w0 | [C] 同上 |
+| `0cb68015`（步长 20） | IASkinBridge4wt | 4 × u8 @+8 | 4 × u8 @+12，和为 255（1226/1226） | [C] 法线 10-10-10 unorm @+16（1226/1226） |
 
 - 法线是 3 × s8 @+8，长度约 127（24/24）；Bridge 格式没有切线，法线是 10-10-10 unorm（db7da014 @+8，192/192）。
 - 骨骼记录 +1 = 父骨序号（255 = 根），+2 = 镜像骨序号；网格记录 u16@4 低 12 位 = 组号，材质 = u16@4 >> 12 | u8@6 << 4。
-- `b3921020` 的 +20 处 f16 × 2 在 +32 处重复了一遍，像是 UV [I]。
+- `b3921020` 的 +20 处 f16 × 2 在 +32 处重复了一遍，像是 UV [B]。

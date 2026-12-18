@@ -112,7 +112,7 @@ node tools/mhgu/gui-mss.selftest.mjs                        # 同上
 node tools/mhgu/ctc-sbc.selftest.mjs                        # 同上
 ```
 
-### 2. 仓库结构与自检门禁（14 Gates / 12+2）
+### 2. 仓库结构与自检门禁（36 道全量门禁，含 Wave-6 洁净室卫生与打包前置护栏）
 
 #### 完整目录导航
 
@@ -124,7 +124,7 @@ node tools/mhgu/ctc-sbc.selftest.mjs                        # 同上
 | [tools/](tools/README.md) | 全套工具脚本导航页（存档迁移、补丁构建、`tools/mhgu/` 资产与覆盖率管线、`tools/gu-moves/` 招式追踪、`tools/audit/` 审计门禁、`tools/wiki-gen/` 与 `tools/mcp/`） |
 | [tools/mhgu/](tools/mhgu/README.md) | ARM32 反汇编器、容器/模型/动画/战斗数据解码器与覆盖率流水线（`coverage/`） |
 | [tools/gu-moves/](tools/gu-moves/gu-moves.mjs) | 怪物招式追踪管线：联合解析 `cmdtbl`、L1/L2 分发器、`LMT` 动作与 `attackdata` |
-| [tools/audit/check.mjs](tools/audit/check.mjs) | 仓库 14 道（12+2）结构与数字一致性门禁脚本 |
+| [tools/audit/check.mjs](tools/audit/check.mjs) | 仓库 36 道结构、数字一致性、Wave-6 公仓卫生、解析器自测与编辑器/V9 仿真总门禁脚本（已焊入 `tools/release/package-release.mjs` 前置硬拦截） |
 | [docs/](docs/README.md) | 全部研究文档总索引（地址均为 NSO vaddr，满足 `flat_off = vaddr + 0x100`） |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | 一页式总进度与差距账本 |
 | [docs/analysis/code/coverage/METER.md](docs/analysis/code/coverage/METER.md) | 代码覆盖率计量器与三次口径更正记录（唯一数字权威） |
@@ -137,18 +137,24 @@ node tools/mhgu/ctc-sbc.selftest.mjs                        # 同上
 | [HANDOFF.md](HANDOFF.md) | 长篇交接文档（方法论、各子系统证据与待解问题；§5 定义原始口径） |
 | [DEVLOG.md](DEVLOG.md) | 按日期追加的详细工作日志（只看最新章节即可，记录每次撤回与修正原因） |
 
-#### 14 道（12+2）自检门禁
+#### 36 道统一自检门禁与 Wave-6 卫生扫描
 
 运行以下命令执行全树门禁检查（多子代理并发任务中请仅在主会话串行运行）：
 
 ```bash
 node tools/audit/check.mjs
+node tools/audit/check-wave6-kb-hygiene.mjs --selftest
 ```
 
-在完整环境中，脚本会输出 14 行 `PASS` 并以 `ALL PASS` 退出（涵盖 `MANIFEST.tsv` 文档存在性、`ROUND1-ALL.tsv` 裁决覆盖、切片 TSV 表头、覆盖率计量器分母与证据表、证据行重查、推断行重推导、独立分区复算、原始口径一致性、计量器标题交叉核对、存档结构公式、数据库外键检查、`fn-body --check` 与双读者字面量计数核对）。
+在完整环境中，`check.mjs` 会输出 **`ALL PASS (36 gate(s) passed, 0 binary-dependent gate(s) skipped, 0 failed)`**，统一覆盖：
+- 原 14 道（12+2）结构与覆盖率一致性门禁（`MANIFEST.tsv`、`ROUND1-ALL.tsv`、覆盖率双口径、证据重查、`mhgu.db` 外键、`fn-body` 与双读者字面量核对）；
+- Wave-6 二进制 KB 公仓卫生扫描与 11 项正负自测（[tools/audit/check-wave6-kb-hygiene.mjs](tools/audit/check-wave6-kb-hygiene.mjs)，拦截语法错、导入副作用、个人目录/盘符/密钥/假名泄漏与断链；支持 `--strict-zero-drive` 在公开提交前清零 CLI 默认盘符与私有仓相对路径告警）；
+- 7 份洁净室格式解析器自测（`arc-lmt-moddiff`、`player-combat`、`gui-mss`、`ctc-sbc`、`arm32-static-index`、`nro`、`rise-to-gu`，无 RomFS 时自动走合成夹具并显式 `SKIP` 实档项）与 6 项离线工具自测；
+- 5 份存档编辑器安全与往返测试（含 `roundtrip.mjs` 合成回退）、`migrate-save-v7.mjs --selftest` 以及 `verify-v9-patch.mjs`（210 词完整版 + 170 词核心版双模式 ARM32 仿真）；
+- `tools/release/package-release.mjs` 已在打包前强制执行该总门禁（防 `0/0` 假绿，并拒绝 `--skip-*` 绕过参数，返回退出码 `13`）。
 
-在无私有输入的纯克隆环境下，有两类门禁存在特定表现：
-- **依赖 `main.140.flat.bin` 的 3 道门禁（Gate 6 `verify-evidence.mjs`、Gate 13 `fn-body.mjs`、Gate 14 `literal-counts-check.mjs`）**：需读取游戏镜像，缺失时会报 `ENOENT` 失败（注：`verify-evidence.mjs` 与 `fn-body.mjs` 含历史默认路径常量；其余无镜像门禁含 Gate 4/5/7 均通过 `import.meta.url` 动态定位仓库根，可在任意外部克隆路径直接运行）；
+在无私有输入的纯克隆环境下，依赖二进制/私有样本的子项会显式报告 `SKIP`（其余 32+ 项离线门禁照常执行）：
+- **依赖 `main.140.flat.bin` 的 3 道门禁（Gate 6 `verify-evidence.mjs`、Gate 13 `fn-body.mjs`、Gate 14 `literal-counts-check.mjs`）**：经总门禁 `check.mjs` 运行时，缺失镜像会显式打印 `SKIP` 并继续执行其余门禁，而不会因 `ENOENT` 中断（仅当绕过 `check.mjs` 直接单独调用各脚本且未提供镜像时才会报错；注：`verify-evidence.mjs` 与 `fn-body.mjs` 含历史默认路径常量，其余无镜像门禁含 Gate 4/5/7 均通过 `import.meta.url` 动态定位仓库根，可在任意外部克隆路径直接运行）；
 - **Gate 12（数据库外键门禁）**：需读取未入库的 `docs/data/mhgu.db`（18 MB）；缺失时会打印 `note ... skipped`。**被跳过的门禁不代表已通过**。
 
 #### 建议阅读顺序
@@ -197,7 +203,7 @@ node tools/audit/check.mjs
 
 | 缺失的私有输入 | 缺失后的影响 |
 |---|---|
-| `main.140.flat.bin`（25 MB） | 所有直接读二进制代码的工具无法运行：反汇编脚本、`METER.md` 管线中 5 个 `[IMG]` 脚本、`form-classify` 以及 `check.mjs` 的 3 道镜像门禁（Gate 6/13/14）；两条无镜像口径复算命令与无镜像自测仍可正常运行 |
+| `main.140.flat.bin`（25 MB） | 所有直接读二进制代码的工具无法运行：反汇编脚本、`METER.md` 管线中 5 个 `[IMG]` 脚本、`form-classify` 以及 `check.mjs` 的 3 道镜像门禁（Gate 6/13/14，由 `check.mjs` 调度时显式 `SKIP`）；两条无镜像口径复算命令与无镜像自测仍可正常运行 |
 | `docs/data/mhgu.db`（18 MB 社区数据库） | 无法从数据库重算机制页与统计数字（129 怪物 / 21,153 道具 / 1,355 任务）；`check.mjs` Gate 12 打印提示并跳过 |
 | `save-snapshots/` | 无法重算存档侧覆盖率（`87.8%` 结构级 / `14.9%` 字段级，`tools/mhgu/mon/size-final.mjs` 读取两份固定快照），且 `editor/test/roundtrip.mjs` 缺少真实样本（仍可运行合成内存测试） |
 | `docs/data/json/*` 与 `docs/data/{armor,weapons,viewer}/` | 派生数据页缺少本地输入源（`mhgu.db` 为上游权威） |

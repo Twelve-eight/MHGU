@@ -64,12 +64,21 @@ let cachedSymbols = null;
 let cachedArm32 = null;
 
 async function loadDisassembler(flatPathOption) {
+  const hasEnvFlat = Object.prototype.hasOwnProperty.call(process.env, 'FLAT');
   const envFlat = process.env.FLAT;
+  if (!flatPathOption && hasEnvFlat && !envFlat) {
+    return { available: false, flatPath: '', flatBuf: null, decode: null, textEnd: DEFAULT_TEXT_END };
+  }
+  const hasExplicitPrivateRoot = Object.prototype.hasOwnProperty.call(process.env, 'MHGU_PRIVATE_ROOT');
   const candidate = flatPathOption
     ? path.resolve(flatPathOption)
-    : (envFlat ? path.resolve(envFlat) : DEFAULT_FLAT_PATH);
+    : (envFlat
+      ? path.resolve(envFlat)
+      : (hasExplicitPrivateRoot
+        ? (process.env.MHGU_PRIVATE_ROOT ? path.join(path.resolve(process.env.MHGU_PRIVATE_ROOT), 'main.140.flat.bin') : '')
+        : DEFAULT_FLAT_PATH));
 
-  if (!fs.existsSync(candidate)) {
+  if (!candidate || !fs.existsSync(candidate)) {
     return { available: false, flatPath: candidate, flatBuf: null, decode: null, textEnd: DEFAULT_TEXT_END };
   }
   const flatBuf = fs.readFileSync(candidate);

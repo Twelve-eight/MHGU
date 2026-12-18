@@ -36,7 +36,7 @@ Other resource types in the same arc (all verified by hash + payload):
 | hagi (carve, enemy arcs) | `0x33a84e14` | see "Adjacent resource" |
 
 Anchor for tooling: v1.4.0 loads `questLink` from arc entry `[count-9]` and `questData` from `[count-1]`
-(port tool `quest4u.py` header, checked on real quests). For `q0000101.arc` (18 entries) that is index 9
+(community tool `quest4u.py` header, checked on real quests). For `q0000101.arc` (18 entries) that is index 9
 and 17 — byte-verified: entry 9 = `loc\quest\questLink\questLink_0000101`, entry 17 =
 `loc\quest\questData\questData_0000101`.
 
@@ -109,7 +109,7 @@ keep group order.
 **Systematic delta**: the db's `A` and `B` rows each carry one extra `percentage = 100` row that the rem
 does **not** contain (101: 272@100/3; 11413: 1538@100/1 in A, 444@100/1 in B; 11460: 1693@100/1 in A).
 Without it each table sums to 100 exactly, so that row is a guaranteed/"basic" reward granted from outside
-rem [C-negative on presence, I on origin]. A 100 % entry that *is* inside rem (11413 `C`: 1778@100/2) is an
+rem [C on absence in rem; B on external origin]. A 100 % entry that *is* inside rem (11413 `C`: 1778@100/2) is an
 ordinary group entry, so do not "fix" 100 % rows by rule.
 
 ## Consumers
@@ -119,7 +119,7 @@ ordinary group entry, so do not "fix" 100 % rows by rule.
 paths are `quest\rem\`, `quest\boss\setEmMain\`, `quest\zako\emSetList\`, `quest\supp\`, `quest\plus\questPlus_`
 (name pool 0x155c9f3+, which also holds the unprefixed `quest\questData\questData_`) and the `loc\`-prefixed
 `loc\quest\questData\questData_%07d` @0x1563ab7 / `loc\quest\questLink\questLink_%07d` @0x1563adf (ownership
-function 0x362438, `.tmp/mhgu/inventory/functions.csv:6548`). [P]
+function 0x362438, `.tmp/mhgu/inventory/functions.csv:6548`). [B]
 
 ## Adjacent resource: `hagi` (per-monster carve tables)
 
@@ -130,9 +130,13 @@ em002 = Rathalos. Extract with `arc.mjs ... "^enemy.hagi"`; decode with `node to
 
 | Offset | Type | Meaning |
 |---|---|---|
-| 0x00 | 26 B | header [U]. Byte 0 = `0x03` in all sampled files; bytes 1-5 = `01 12 14 <n> 00` (`n`: s0 0x13, s1 0x1b, s2 0x1e, s3 0x12, s4 0x1d); 0x06..0x19 is mostly `0xFF` with 1-2 small bytes (06 / 0b / 0d / 02 / 04) |
-| 0x1A | `{u8 chance, u8 count, u16 itemId}` | 4 B entries; 80 slots fit (26 + 80×4 = 346) |
-| — | `FF FF 00 00` | closes a table; the same 4 bytes repeat to EOF as padding |
+| `0x00..0x03` | `u32` | version/magic word **`0x14120103`** (`03 01 12 14`, verified `0x39adc8`) `[C, 2026-12-06]` |
+| `0x04` | `u8` | `mIndexTable[0]` = **`totalValidEntries + 15`** (`470/470` zero exceptions; `0xabc78..0xabc8c` constrains `r7 ∈ {1,4,7}`, never reads slot 0) `[C, 2026-12-06]` |
+| `0x05..0x19` | `u8[21]` | **7 groups × 3 tiers (`s0..s2` / Deviant tiers) start-index table** (`0xFF` = absent); consumers verified at `0xabd00` (body/tail/dropped-part carve, e.g. `em007_04_head` -> `1438 Bloodbath Grimhorn @ 100%`), `0xac364` (shiny, incl. `em060_04` skip `0xac2f4` & `em079_04` `tier<<1` `0xac328`), `0xac08c` (back gather, incl. `em057_04` `0xac058`) `[C, 2026-12-06]` |
+| `0x1A` | `{u8 chance, u8 count, u16 itemId}` | 4 B entries; 80 slots fit (`26 + 80×4 = 346`) `[C]` |
+| — | `FF FF 00 00` | closes a table; the same 4 bytes repeat to EOF as padding `[C]` |
+
+> **Full 94-Monster Bijection & `s0`/`s3` Routing Closure (`2026-12-06` `[C]`)**: `build-quest-scaling-hagi-mrl-kb.mjs` verified **`470/470`** byte-exact equality between `arc/enemy/em*.arc` and `loc/arc/result.arc`, plus **`755 / 755` (100.00%) bidirectional bijection** across `s1(117)+s2(285)+s4(353)` against `mhgu.db` `hunting_rewards`! `CarveLevel` (`0..4`, `0x499a0` / `0x3a3894`) routes both `hagi_s*` and `bui_s*`: **`s0`** = 9 Village ★1 tutorial & ★3 Fated Four intruder delivery quests; **`s1`** = LR; **`s2`** = HR; **`s3`** = 160 Arena/Training quests (`hagi_s3` = `1716 First-aid Med @ 100%`, `bui_s3` = empty); **`s4`** = G-Rank.
 
 Table order inside a rank file is **Body Carve → Tail Carve → Shiny → (Insect Gather Back)**, but
 **absent tables are omitted**, so the position is *not* a fixed semantic per index: Gammoth (`em083`)
@@ -158,15 +162,20 @@ tables each, em083 at 6/6 (no tail) — **87 carve/tail/shiny tables + 3 gather 
 The file and the db list the rows in different orders — compare as sets. 2128 / 2129 = Wyvern Tear /
 Large Wyvern Tear. Every table sums to 100.
 
-### Not in hagi
+### Break & Capture carrier: `rBui` (`loc/arc/result.arc :: quest\bui\bui_s0..s4`) [C, 2026-12-06]
 
-`Capture`, `Break *` and `Meowster Hunter` rows exist in `hunting_rewards` (Rathalos LR Capture =
-1205@42, 1208@29, 1211@19, 1234@8, 1213@2) but **no table in `hagi_s0..s4` reproduces them**; these files
-carry only the three carve/drop tables above. Their carrier is still unlocated [U].
+`Capture` and `Break *` settlement tables are **not** stored in `hagi_s0..s4`; their authoritative binary carrier is resource class **`rBui`** (type hash **`0x0ab54515`**) inside `romfs/nativeNX/loc/arc/result.arc` (`quest\bui\bui_s0..bui_s4`, each **43,436 B** uncompressed, zlib-compressed in-arc). Clean-room extractor/validator: `node MHGU/tools/mhgu/build-monster-rewards-kb.mjs --selftest` / `--run`.
 
-`s3` = three 1-entry tables, all `1716` (First-aid Med) @100 % — supply-like, meaning [U].
-`s0` = one 4-entry table matching no db row: Rathian 1172@35, 1175@28, 460@17, 409@20; Rathalos
-1202@35, 1205@25, 460@20, 409@20 (409 = Monster Bone L) — an additional low-tier set, meaning [U].
+- **ARM32 consumers (`main.140.flat.bin`)**: `rBui::load` (`0x399974..0x399ab8`, vtable `0x17535c0` slot 11) validates `f32 version == 2.0` (`@0x00`), reads `u32 count` (`@0x04`, `94` large monsters), allocates `count × 468 B` `cBuiData` records and populates each via `cBuiData::read` (`0x3559c0`); settlement lookup `0x3a38cc..0x3a3920` loads `bui_s0..s4` by rank index and scans `rBui::getData` (`0x399b5c`) by `u16 emKey = emId | (subId << 8)`.
+- **File layout (`43,436 B = 8 + 94 × 462`)**:
+  - `0x00`: `f32 version = 2.0`, `0x04`: `u32 count = 94`.
+  - Each `462 B` (`0x1CE B`) record: `+0x00 u8 emId`, `+0x01 u8 subId`, `+0x02..+0x25` (`18 × {u8 code, u8 entryCount}`), `+0x26..+0x1CD` (`106 × {u8 chance, u8 qty, u16 itemId}` packed groups, each closed by `FF 00 00 00`, zero-padded to end).
+- **Group `code` (`10..62`)**: `category = floor(code / 10)` (`1` = `Capture`, `2..6` = `Break` slot `category - 1 ∈ {1..5}`); `tierOffset = code % 10 ∈ {0, 1, 2}` (0 for non-Deviants; 3 quest-level tiers for Deviants).
+- **Cross-check vs `mhgu.db` (`hunting_rewards`)**: `bui_s1` (LR, `147/147`), `bui_s2` (HR, `360/360`), `bui_s4` (G, `466/466`) achieve **`973 / 973` (100.00%) exact bidirectional bijection** with `mhgu.db`, plus `5/5` byte-exact roundtrip (`0` bad terminators / `0` bad sums / `0` dirty tail). `bui_s0` carries `36` low-tier groups across `11` monsters; `bui_s3` is empty (`0` groups).
+- `Meowster Hunter` rewards are separate (`table/MonNyan*`) and not inside `hagi` or `rBui`.
+
+`hagi_s3` = 160 Arena/Training quests (`1716` First-aid Med @ 100%, `CarveLevel=3`, `[C]`).
+`hagi_s0` = 9 Village ★1 tutorial & ★3 Fated Four intruder delivery quests (`CarveLevel=0`, `[C]`).
 
 ## Pitfalls
 
@@ -187,5 +196,4 @@ carry only the three carve/drop tables above. Their carrier is still unlocated [
    the check for "version mismatch" is unproven.
 2. Full `condition` enum, and why two plain rows are coded 1 vs 2 (B is 1 on quest 11413 but 2 on 101/11460); 6 / 7 unobserved.
 3. Whether event/DLC quests exceed 8 groups / 40 entries or carry chances above 100.
-4. hagi header layout, `s0`/`s3` meaning, and the carrier of the `Capture` / `Break` / `Meowster Hunter`
-   tables (they are not in `hagi_s0..s4`).
+4. `Meowster Hunter` (`table/MonNyan*`) binary schema (`hagi` 26 B header, `CarveLevel` `s0..s4` routing, and `Capture`/`Break` `rBui` carrier are all now `[C]` closed above).

@@ -16,6 +16,8 @@ const MESH_SIZE = 48, BONE_SIZE = 24, MAT_NAME_SIZE = 128, GROUP_SIZE = 32;
 const FLOAT_POSITION = new Set([0x5e7f2030, 0xafa63031, 0x9399c037, 0xa7d7d03a, 0xd829702c, 0x49b4f02d]);
 
 export function readMod(buf, label = '<buffer>') {
+  if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf);
+  if (buf.length < 108) throw new Error(`${label}: MOD buffer too small (${buf.length} B < 108 B header)`);
   if (buf.toString('latin1', 0, 4) !== MAGIC) throw new Error(`${label}: not a MOD file`);
   const u8 = o => buf[o], u16 = o => buf.readUInt16LE(o), u32 = o => buf.readUInt32LE(o), f32 = o => buf.readFloatLE(o);
   const version = u8(4);
@@ -27,6 +29,27 @@ export function readMod(buf, label = '<buffer>') {
     vertexOffset: u32(52), faceOffset: u32(56), eofOffset: u32(60),
     bboxMin: [f32(80), f32(84), f32(88)], bboxMax: [f32(96), f32(100), f32(104)],
   };
+  if (h.groupCount > 0 && (h.groupOffset + h.groupCount * GROUP_SIZE > buf.length)) {
+    throw new Error(`${label}: group table @0x${h.groupOffset.toString(16)} (${h.groupCount}x${GROUP_SIZE} B) exceeds buffer (${buf.length} B)`);
+  }
+  if (h.materialCount > 0 && (h.materialOffset + h.materialCount * MAT_NAME_SIZE > buf.length)) {
+    throw new Error(`${label}: material table @0x${h.materialOffset.toString(16)} (${h.materialCount}x${MAT_NAME_SIZE} B) exceeds buffer (${buf.length} B)`);
+  }
+  if (h.boneCount > 0 && (h.boneOffset + h.boneCount * BONE_SIZE > buf.length)) {
+    throw new Error(`${label}: bone table @0x${h.boneOffset.toString(16)} (${h.boneCount}x${BONE_SIZE} B) exceeds buffer (${buf.length} B)`);
+  }
+  if (h.meshCount > 0 && (h.meshOffset + h.meshCount * MESH_SIZE > buf.length)) {
+    throw new Error(`${label}: mesh table @0x${h.meshOffset.toString(16)} (${h.meshCount}x${MESH_SIZE} B) exceeds buffer (${buf.length} B)`);
+  }
+  if (h.vertexBufferSize > 0 && (h.vertexOffset + h.vertexBufferSize > buf.length)) {
+    throw new Error(`${label}: vertex buffer @0x${h.vertexOffset.toString(16)}+${h.vertexBufferSize} B exceeds buffer (${buf.length} B)`);
+  }
+  if (h.faceCount > 0 && (h.faceOffset + h.faceCount * 2 > buf.length)) {
+    throw new Error(`${label}: face index buffer @0x${h.faceOffset.toString(16)} (${h.faceCount}x2 B) exceeds buffer (${buf.length} B)`);
+  }
+  if (h.eofOffset > buf.length) {
+    throw new Error(`${label}: eofOffset 0x${h.eofOffset.toString(16)} exceeds buffer (${buf.length} B)`);
+  }
   // Quantised positions live in a cube anchored at bboxMin whose edge is the largest bbox extent.
   h.quantScale = (Math.max(...h.bboxMax) - Math.min(...h.bboxMin)) / 32767;
   const materials = [];
@@ -44,7 +67,9 @@ export function readMod(buf, label = '<buffer>') {
   for (let i = 0; i < h.meshCount; i++) {
     const o = h.meshOffset + i * MESH_SIZE;
     meshes.push({
+      // u16@0 = drawFlag (0xefff/0x0020/0xffff visible; 0xe4c0/0x0000 shadow proxy).
       // u16@4 low 12 bits = group, material = u16@4 >> 12 | u8@6 << 4 (values 0..materialCount-1 on 4/4 models).
+      drawFlag: u16(o),
       vertexCount: u16(o + 2), group: u16(o + 4) & 0xfff, material: (u16(o + 4) >> 12) | (u8(o + 6) << 4), lod: u8(o + 7), stride: u8(o + 10),
       vertexStart: u32(o + 12), vertexBase: u32(o + 16), format: u32(o + 20),
       indexStart: u32(o + 24), indexCount: u32(o + 28), boneRemapCount: u8(o + 37),

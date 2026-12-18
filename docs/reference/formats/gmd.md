@@ -1,6 +1,6 @@
 # MHGU GMD 文本容器（Switch 1.4.0，版本 0x00010302）
 
-工具：`tools/mhgu/gmd.mjs`。子命令 `list <file.gmd> [--all]` / `json <file.gmd> <out.json>` / `batch <langDir> <outDir>`；`batch` 会镜像目录并把每个文件的串数写成 `outDir/index.json`。解包结果只放 `MHGU-private/`，不进仓库。
+工具：`tools/mhgu/gmd.mjs`。子命令 `list <file.gmd> [--all]` / `json <file.gmd> <out.json>` / `batch <langDir> <outDir>`；`batch` 会镜像目录并把每个文件的串数写成 `outDir/index.json`。解包结果仅放本地私有提取目录，不进仓库。
 
 样本：`<romfs>/nativeNX/chS/table/` 下 **11 个文件的头部**逐字节实测，其中 6 个（`privilege_data`、`MonsterDemo`、`HN_MonsterListMsg`、`itemData`、`skillData`、`skillTypeData`）连串块/键表的关键区段也逐字节读过（下面标注"实测"的偏移均可复算）。证据等级：**[B]** 本次字节实测 ｜ **[A]** 算术闭合（头部字段 × 记录长 = 文件长）｜ **[I]** 推断 ｜ **[U]** 未知。
 
@@ -70,7 +70,7 @@
 
 **键 ↔ 串的对应靠 `entry.index`，不是数组位置。** 键是串块下标的**升序子集，可以稀疏**：
 
-- `MapName_chS.gmd`：1 条 entry（index 0）、2 个串 —— 串 0 = `@` 挂着标签 `SAMPLE2_TEST0`，串 1 = `テンプレ２` **没有键**。
+- `MapName_chS.gmd`：1 条 entry（index 0）、2 个串 —— 串 0 = `@` 挂着标签 `SAMPLE2_TEST0`，串 1 = UTF-8 `E3 83 86 E3 83 B3 E3 83 97 E3 83 AC EF BC 92`（即 "template 2" 占位串）**没有键**。
 - `Lb_TradeShopMsg_chS.gmd`：前 34 条 index 依次 0..33，第 35 条（数组位置 34）index = 35 → 中间跳过 1 个串。
 - `StartMenuMsg_chS.gmd`：第 472 条（数组位置 471）index = 476 → 跳过 5 个串。
 - 反过来，`MonsterDemo` 96 条、`HN_MonsterListMsg` 220 条的 index 恰好就是 0..n-1（密排），所以"位置 == index"只在密排文件上成立；按位置配对会在稀疏文件上错位。
@@ -99,11 +99,11 @@
 | **技能名（效果）** | `table/skillData_chS.gmd` | A | **656** | 名/说明成对，`656 = 2 × 328`。串 0/1 = `无技能`/`无技能`，2/3 = `毒耐性`/`对毒耐性有强大的耐性，\r\n不会进入毒、猛毒状态。`，4/5 = `毒加倍`/`所受的毒状态伤害\r\n变为2倍。`，6/7 = `麻痺无效`/… |
 | **技能系统名**（技能树分类） | `table/skillTypeData_chS.gmd` | A | **412** | 名/说明成对，`412 = 2 × 206`。串 0/1 = `无`/`无技能`，2/3 = `毒`/`此技能影响对毒攻击的耐性。`，4/5 = `麻痺`/…，6/7 = `睡眠`，8/9 = `晕眩`，10/11 = `听觉保护`，12/13 = `风压`，14/15 = `耐震` |
 | **任务名（中文）** | **不存在**；`chS` 下没有 `quest/` 目录，逐任务文本只有 eng/fre/ger/ita/spa（[B] 目录枚举 + `nativeNX/*/quest/questData/*0101*` 只有 5 种语言） | — | — | 中文只有 **DLC/特别任务**：`table/guestQuestData_chS.gmd`（A，**462** 串 = 231 组名/说明；例 `狩猎蓝速龙王！` / `狩猎蓝速龙王\r\n讨伐蓝速龙`、`寻找雪山草！` / `纳纳雪山草`） |
-| **地图名（中文）** | `table/GuestHunterMsg_chS.gmd` | B | **45** | 串 6..20 是一张**带键的地图表**（[B] 解包 JSON 实读）：`OldForest`=古代森林、`Desert`=旧沙漠、`Forest`=山林、`SnowyMountain`=雪山、`MistyPeaks`=溪流、`DesertIsland`=孤岛、`Swamp`=沼泽、`Volcano`=火山、`RuinsField`=遗迹平原、`VirginForest`=原生林、`IceSea`=冰海、`CaveVolcano`=地底火山、`DosDesert`=沙漠、`DosJungle`=密林、`Highland`=无人山岭；其余 30 串是同一界面的 UI 文案（[B] 解包 JSON 实读）：串 0..5 = 难度 `无指定`/`下位`/`上位`/`上位高难度`/`G级`/`G级高难度`（键 `None`、`Difficult_Low/High/Extra/G/ExtraG`），串 21..44 = `大型`/`小型･采集`/`任务等级`/`目标`/`参加人数`/`委托金` 与各武器 `…帮手`（键 `Target_Big`、`Title_QuestRank`、`Contract`、`Spare_LSWORD…`）。同一批特殊地图名在标题表里也有一份，可当独立交叉核对（16/16 与 arc 表一致）：`table/GC_Title_1_chS.gmd` 串 100 = `塔之秘境`（`name1_101`）、串 101 = `灵峰`（`name1_102`）、串 91 = `旧沙漠`（`name1_092`）[B 解包 JSON 实读]，完整昼夜/特殊地形名单见下表「称号表」行。**第三处（arc 内，最全）**：`chS/arc/resident_chS.arc` → `chS\GUI\06_msg\questMessage_chS`（120 串任务 UI 文案，120/120 带键；已解包并转成 `MHGU-private/romfs-extract/gmd-arc/questMessage_chS.gmd.json`）的串块里成串列着地图：古代森林（白天/夜晚）、山林（白天/夜晚）、雪山（白天/夜晚）、溪流（白天/夜晚）、旧沙漠、孤岛、沼泽、火山、遗迹平原、原生林、冰海、地底火山、塔之秘境、禁入区域、熔岩岛、极圈、灵峰、龙之坟场、斗技场、立体斗技场、**水上斗技场**、沙漠、密林、无人山岭、修雷德城、要塞、要塞废墟 [B] 手读整段串块（1577 B）。键名按数据原样：只有 4 张双时刻地图有 `Night` 键（#5/#7/#9/#11 对应 #4/#6/#8/#10 的白天），单时刻地图的键仍带 `Day` 后缀（`DesertDay`/`DesertIslandDay`/`SwampDay`/`VolcanoDay`），`RuinsFiled`（Field 的原始拼写）、`UnexploredTowner` 也都是原样键 —— 不要"修正"再引用。**`table/MapName_chS.gmd` 不是地图名表**（见下）。日文名不能替代中文名：`mhgu.db.locations`（31 行）只有 `name_ja` + 5 种西文，**没有中文列**，且日文汉字与官方简体不同字（古代林 / 古代森林、渓流 / 溪流、沼地 / 沼泽、孤島 / 孤岛、闘技場 / 斗技场；db 侧核对见 KbInventory） |
+| **地图名（中文）** | `table/GuestHunterMsg_chS.gmd` | B | **45** | 串 6..20 是一张**带键的地图表**（[B] 解包 JSON 实读）：`OldForest`=古代森林、`Desert`=旧沙漠、`Forest`=山林、`SnowyMountain`=雪山、`MistyPeaks`=溪流、`DesertIsland`=孤岛、`Swamp`=沼泽、`Volcano`=火山、`RuinsField`=遗迹平原、`VirginForest`=原生林、`IceSea`=冰海、`CaveVolcano`=地底火山、`DosDesert`=沙漠、`DosJungle`=密林、`Highland`=无人山岭；其余 30 串是同一界面的 UI 文案（[B] 解包 JSON 实读）：串 0..5 = 难度 `无指定`/`下位`/`上位`/`上位高难度`/`G级`/`G级高难度`（键 `None`、`Difficult_Low/High/Extra/G/ExtraG`），串 21..44 = `大型`/`小型･采集`/`任务等级`/`目标`/`参加人数`/`委托金` 与各武器 `…帮手`（键 `Target_Big`、`Title_QuestRank`、`Contract`、`Spare_LSWORD…`）。同一批特殊地图名在标题表里也有一份，可当独立交叉核对（16/16 与 arc 表一致）：`table/GC_Title_1_chS.gmd` 串 100 = `塔之秘境`（`name1_101`）、串 101 = `灵峰`（`name1_102`）、串 91 = `旧沙漠`（`name1_092`）[B 解包 JSON 实读]，完整昼夜/特殊地形名单见下表「称号表」行。**第三处（arc 内，最全）**：`chS/arc/resident_chS.arc` → `chS\GUI\06_msg\questMessage_chS`（120 串任务 UI 文案，120/120 带键；已解包并转成 `<LOCAL_EXTRACT_DIR>/gmd-arc/questMessage_chS.gmd.json`）的串块里成串列着地图：古代森林（白天/夜晚）、山林（白天/夜晚）、雪山（白天/夜晚）、溪流（白天/夜晚）、旧沙漠、孤岛、沼泽、火山、遗迹平原、原生林、冰海、地底火山、塔之秘境、禁入区域、熔岩岛、极圈、灵峰、龙之坟场、斗技场、立体斗技场、**水上斗技场**、沙漠、密林、无人山岭、修雷德城、要塞、要塞废墟 [B] 手读整段串块（1577 B）。键名按数据原样：只有 4 张双时刻地图有 `Night` 键（#5/#7/#9/#11 对应 #4/#6/#8/#10 的白天），单时刻地图的键仍带 `Day` 后缀（`DesertDay`/`DesertIslandDay`/`SwampDay`/`VolcanoDay`），`RuinsFiled`（Field 的原始拼写）、`UnexploredTowner` 也都是原样键 —— 不要"修正"再引用。**`table/MapName_chS.gmd` 不是地图名表**（见下）。日文名不能替代中文名：`mhgu.db.locations`（31 行）只有 `name_ja` + 5 种西文，**没有中文列**，且日文汉字与官方简体不同字（古代林 / 古代森林、渓流 / 溪流、沼地 / 沼泽、孤島 / 孤岛、闘技場 / 斗技场；db 侧核对见 KbInventory） |
 | **称号表（兼地图名 / 怪名锚点）** | `table/GC_Title_1_chS.gmd` | B | **2,618** | 串 **79..104 = 连续地图名块**（`name1_080..name1_105`，[B] 实读）：古代森林（白天）、古代森林（夜晚）、腐海、山林（白天）、山林（夜晚）、起始地、雪山（白天）、雪山（夜晚）、暴风雪、溪流（白天）、溪流（夜晚）、月下、旧沙漠、孤岛、沼泽、火山、遗迹平原、原生林、冰海、地底火山、禁入区域、塔之秘境、灵峰、熔岩岛、极圈、龙之坟场。其余是称号句 + 裸名条目，可当官方拼写锚点：`name1_548`=穿甲虫、`name1_620`=变形冰鲨、`name1_628`=雌火龙、`name1_688`=重甲虫、`name1_748`=尾锤龙、`name1_760`=麒麟、`RabbitName1_5`=要塞废墟、`RabbitName1_6`=修雷德、`RabbitName1_199`=天彗龙、`RabbitName1_203`=阁螳螂。名称异写只有一处：`彻甲虫`（繁体/异体）仅出现在 `weapon10MsgData_chS` #43 与 `weapon11MsgData_chS` #277 的武器说明里，其余全部文件都是 `穿甲虫`（全量检索 [B]） |
 | 其他已测 | `table/CommonMsg_chS.gmd`（B，198）、`table/HN_HunternoteMsg_chS.gmd`（B，60）、`table/hunterArtsData_chS.gmd`（A，764）、`table/armorSeriesData_chS.gmd`（A，12,870）、`table/privilege_data_chS.gmd`（A，6，测试串 `CAPCOM` 等） | | | |
 
-**注意 `table/MapName_chS.gmd` 是模板文件**：解包后只有 2 个串 —— 串 0 = `@`（键 `SAMPLE2_TEST0`）、串 1 = `テンプレ２`（无键）。它**不含真实地图名**，别把它当地图名表用；真实中文地图名在 `table/GuestHunterMsg_chS.gmd` 串 6..20、`table/GC_Title_1_chS.gmd` 串 79..104，以及 arc 内的 `chS\GUI\06_msg\questMessage_chS`（含竞技场，见上表）。
+**注意 `table/MapName_chS.gmd` 是模板文件**：解包后只有 2 个串 —— 串 0 = `@`（键 `SAMPLE2_TEST0`）、串 1 = UTF-8 `E3 83 86 E3 83 B3 E3 83 97 E3 83 AC EF BC 92`（即 "template 2" 占位串，无键）。它**不含真实地图名**，别把它当地图名表用；真实中文地图名在 `table/GuestHunterMsg_chS.gmd` 串 6..20、`table/GC_Title_1_chS.gmd` 串 79..104，以及 arc 内的 `chS\GUI\06_msg\questMessage_chS`（含竞技场，见上表）。
 
 在**散落树**（`chS/table` 的 385 个 gmd JSON）里搜 `森丘`、`遗群岭`、`禁足`、`水上斗技场` —— 0 命中（[B] 全量检索）。**但 arc 内的文本补上了竞技场**：`questMessage_chS` 串块里有 `斗技场`、`立体斗技场`、`水上斗技场`，所以上句的 0 命中只对散落树成立。`森丘` / `遗群岭` / `禁足地` 在已读的两处地图文本（`GC_Title_1` 79..104、`questMessage_chS`）里都不存在；`禁入区域` 是否就是「禁足地」仍 [U]。
 
@@ -171,8 +171,8 @@ if __name__ == "__main__":
 本机对照（工具输出应与此一致）：
 
 ```sh
-node MHGU/tools/mhgu/gmd.mjs list G:/mhgu-romfs/romfs/nativeNX/chS/table/MonsterDemo_chS.gmd --all
-node MHGU/tools/mhgu/gmd.mjs batch G:/mhgu-romfs/romfs/nativeNX/chS "G:/omp works/MHGU-private/romfs-extract/gmd"
+node MHGU/tools/mhgu/gmd.mjs list <ROMFS>/chS/table/MonsterDemo_chS.gmd --all
+node MHGU/tools/mhgu/gmd.mjs batch <ROMFS>/chS <OUT_DIR>/gmd
 ```
 
 ## Unknown

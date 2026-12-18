@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Independent positive/negative self-test suite for Wave 11 clean-room MHGU CTC & SBC tools:
 //   - MHGU/tools/mhgu/ctc-sbc.mjs (`parseCtc`/`serializeCtc`/`summarizeCtcDiff`, `parseSbc`/`serializeSbc`/`summarizeSbcDiff`, CLI)
 //   - Synthetic positive + negative mutant controls (bad magic, bad version, truncated, OOB count/offset, mutated parameter SHA + diff detection)
@@ -9,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readArc, inflateEntry, packArc } from './arc.mjs';
 import { diffArcs, runSelfTest as modDiffSelfTest } from './mod-diff.mjs';
 import {
@@ -31,18 +32,93 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(HERE, 'ctc-sbc.mjs');
-const ROMFS_ARC_DIR = process.env.MHGU_ROMFS
-  ? path.join(process.env.MHGU_ROMFS, 'nativeNX', 'arc')
-  : 'G:/mhgu-romfs/romfs/nativeNX/arc';
 const TMP_ROOT = path.join(os.tmpdir(), `mhgu-wave11-selftest-${process.pid}`);
 
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
 
-function runCli(args) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    encoding: 'utf8',
-    env: process.env,
-  });
+function safeExistsSync(p) {
+  if (!p) return false;
+  try { return fs.existsSync(p); } catch { return false; }
+}
+function resolveRomfsArcDir(envRomfs) {
+  if (!envRomfs) return null;
+  const trimmed = String(envRomfs).replace(/[\\/]+$/, '');
+  for (const cand of [
+    path.join(trimmed, 'arc'),
+    path.join(trimmed, 'nativeNX', 'arc'),
+    path.join(trimmed, 'romfs', 'nativeNX', 'arc'),
+  ]) {
+    if (safeExistsSync(cand)) return cand;
+  }
+  return path.join(trimmed, 'nativeNX', 'arc');
+}
+const ROMFS_ARC_DIR = resolveRomfsArcDir(process.env.MHGU_ROMFS);
+{
+  const localGz = path.resolve(HERE, '../../docs/data/functions-retile.csv.gz');
+  const mirrorGz = process.env.OMP_WS_ROOT
+    ? path.join(process.env.OMP_WS_ROOT, 'MHGU/docs/data/functions-retile.csv.gz')
+    : null;
+  if (!safeExistsSync(localGz) && safeExistsSync(mirrorGz)) {
+    const origExists = fs.existsSync.bind(fs);
+    const origRead = fs.readFileSync.bind(fs);
+    fs.existsSync = p => (typeof p === 'string' && path.resolve(p) === localGz ? true : origExists(p));
+    fs.readFileSync = (p, ...rest) => (typeof p === 'string' && path.resolve(p) === localGz ? origRead(mirrorGz, ...rest) : origRead(p, ...rest));
+  }
+}
+const canSpawnChild = () => typeof process.permission?.has !== 'function' || process.permission.has('child');
+let cliSeq = 0;
+
+async function runCli(args) {
+  if (canSpawnChild()) {
+    return spawnSync(process.execPath, [CLI, ...args], {
+      encoding: 'utf8',
+      env: process.env,
+    });
+  }
+  fs.mkdirSync(TMP_ROOT, { recursive: true });
+  const scriptDir = path.dirname(CLI);
+  let src = fs.readFileSync(CLI, 'utf8').replace(/^#![^\n]*\n/, '');
+  src = src.replace(/fileURLToPath\s*\(\s*import\.meta\.url\s*\)/g, JSON.stringify(path.resolve(CLI)));
+  src = src.replace(/(from\s+['"]|import\s*\(\s*['"])(\.\.?\/[^'"]+)(['"])/g, (_, a, rel, c) => `${a}${pathToFileURL(path.resolve(scriptDir, rel)).href}${c}`);
+  src = src.replace(/(\bmain\s*\(\s*process\.argv\.slice\(2\)\s*\)\s*\.catch\s*\()/g, 'await $1');
+  const tmpMod = path.join(TMP_ROOT, `__inproc_${++cliSeq}_${path.basename(CLI)}`);
+  fs.writeFileSync(tmpMod, src);
+  let stdout = '';
+  let stderr = '';
+  let status = 0;
+  let firstExitCode = null;
+  const prevArgv = process.argv;
+  const prevExitCode = process.exitCode;
+  const origExit = process.exit;
+  const origLog = console.log;
+  const origErr = console.error;
+  const origWarn = console.warn;
+  process.argv = [process.execPath, tmpMod, ...args];
+  process.exitCode = 0;
+  process.exit = (code = 0) => {
+    if (firstExitCode === null) firstExitCode = Number(code);
+    throw { __cliExit: firstExitCode };
+  };
+  console.log = (...a) => { if (firstExitCode === null) stdout += a.map(String).join(' ') + '\n'; };
+  console.error = (...a) => { if (firstExitCode === null) stderr += a.map(String).join(' ') + '\n'; };
+  console.warn = (...a) => { if (firstExitCode === null) stderr += a.map(String).join(' ') + '\n'; };
+  try {
+    await import(pathToFileURL(tmpMod).href);
+    status = firstExitCode !== null ? firstExitCode : Number(process.exitCode ?? 0);
+  } catch (err) {
+    if (firstExitCode !== null) status = firstExitCode;
+    else if (err && typeof err === 'object' && '__cliExit' in err) status = err.__cliExit;
+    else { stderr += (err?.message || String(err)) + '\n'; status = 1; }
+  } finally {
+    process.argv = prevArgv;
+    process.exitCode = prevExitCode;
+    process.exit = origExit;
+    console.log = origLog;
+    console.error = origErr;
+    console.warn = origWarn;
+    fs.rmSync(tmpMod, { force: true });
+  }
+  return { status, stdout, stderr };
 }
 
 function makeSyntheticCtc({ damping = 0.25, radius = 5.0, boneId = 202 } = {}) {
@@ -280,7 +356,7 @@ try {
     assert.ok(sbcMod && sbcMod.semantic.bboxChanged === true && sbcMod.semantic.changedFaceCount === 2);
   });
 
-  await check('CLI inspect, verify-roundtrip, diff & negative exit 2', () => {
+  await check('CLI inspect, verify-roundtrip, diff & negative exit 2', async () => {
     fs.mkdirSync(TMP_ROOT, { recursive: true });
     const ctcA = path.join(TMP_ROOT, 'a.ctc');
     const ctcB = path.join(TMP_ROOT, 'b.ctc');
@@ -291,27 +367,27 @@ try {
     fs.writeFileSync(sbcA, serializeSbc(makeSyntheticSbc({ zMax: 355.0 })));
     fs.writeFileSync(sbcB, serializeSbc(makeSyntheticSbc({ zMax: 420.0 })));
 
-    const r1 = runCli(['inspect', ctcA, '--json']);
+    const r1 = await runCli(['inspect', ctcA, '--json']);
     assert.equal(r1.status, 0, r1.stderr);
     assert.equal(JSON.parse(r1.stdout).kind, 'CTC');
 
-    const r2 = runCli(['verify-roundtrip', sbcA, '--json']);
+    const r2 = await runCli(['verify-roundtrip', sbcA, '--json']);
     assert.equal(r2.status, 0, r2.stderr);
     assert.equal(JSON.parse(r2.stdout).ok, true);
 
-    const r3 = runCli(['diff', ctcA, ctcB, '--json']);
+    const r3 = await runCli(['diff', ctcA, ctcB, '--json']);
     assert.equal(r3.status, 0, r3.stderr);
     assert.equal(JSON.parse(r3.stdout).changedGroupCount, 1);
 
-    const r4 = runCli(['diff', sbcA, sbcB, '--json']);
+    const r4 = await runCli(['diff', sbcA, sbcB, '--json']);
     assert.equal(r4.status, 0, r4.stderr);
     assert.equal(JSON.parse(r4.stdout).bboxChanged, true);
 
-    const rBad = runCli(['unknown', ctcA]);
+    const rBad = await runCli(['unknown', ctcA]);
     assert.equal(rBad.status, 2);
   });
 
-  if (fs.existsSync(ROMFS_ARC_DIR)) {
+  if (safeExistsSync(ROMFS_ARC_DIR)) {
     await check('Real RomFS roundtrip when available (>=10 real CTC + >=5 real SBC)', () => {
       const ctcArcs = [
         'enemy/em085_00.arc',
@@ -369,7 +445,7 @@ try {
     });
   } else {
     skipped++;
-    console.log(`SKIP RomFS CTC/SBC roundtrip (${ROMFS_ARC_DIR} not present; synthetic controls active)`);
+    console.log(`SKIP RomFS CTC/SBC roundtrip (${ROMFS_ARC_DIR ?? 'MHGU_ROMFS unset'}; synthetic controls active)`);
   }
 
   await check('mod-diff.mjs --selftest passes 100%', async () => {

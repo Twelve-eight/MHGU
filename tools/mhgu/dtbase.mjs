@@ -1,6 +1,6 @@
 // dtbase.mjs — decode MHGU rEnemyDtBase (dtb) / rEnemyDtBaseParts (dtp) resource files.
 //
-// Layout reverse-engineered from the Switch 1.4.0 loader (main.140, vaddr = flat - 0x100):
+// Clean-room layout derived from the Switch 1.4.0 loader (main.140, vaddr = flat - 0x100):
 //   - loader fn 0x538bc; stream = {u8* base @+8, pos @+0xC, size @+0x10}; bulk read = memcpy fn 0x82710c
 //   - header: "DTB\0" (u32 0x00425444) + version u32 0x15022601
 //   - strictly sequential fields; see DTB_FIELDS below for code evidence addresses.
@@ -18,13 +18,20 @@ import { readArc, inflateEntry } from './arc.mjs';
 const MAGIC_DTB = 0x00425444; // "DTB\0"
 const MAGIC_DTP = 0x00505444; // "DTP\0"
 const VERSION_DTB = 0x15022601;
+const VERSION_DTP = 0x01339ecb;
 
 class Rd {
-  constructor(buf) { this.b = buf; this.pos = 0; }
-  u8() { return this.b[this.pos++]; }
-  u32() { const v = this.b.readUInt32LE(this.pos); this.pos += 4; return v; }
-  f32() { const v = this.b.readFloatLE(this.pos); this.pos += 4; return v; }
-  bytes(n) { const v = this.b.subarray(this.pos, this.pos + n); this.pos += n; return v; }
+  constructor(buf, label = 'buffer') { this.b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf); this.pos = 0; this.label = label; }
+  need(n) {
+    if (n < 0 || this.pos + n > this.b.length) {
+      throw new Error(`${this.label}: truncated read (${n} B at 0x${this.pos.toString(16)}, len=${this.b.length})`);
+    }
+  }
+  u8() { this.need(1); return this.b[this.pos++]; }
+  i8() { this.need(1); const v = this.b.readInt8(this.pos); this.pos += 1; return v; }
+  u32() { this.need(4); const v = this.b.readUInt32LE(this.pos); this.pos += 4; return v; }
+  f32() { this.need(4); const v = this.b.readFloatLE(this.pos); this.pos += 4; return v; }
+  bytes(n) { this.need(n); const v = this.b.subarray(this.pos, this.pos + n); this.pos += n; return v; }
   get left() { return this.b.length - this.pos; }
 }
 
@@ -42,12 +49,12 @@ const DTB_PREFIX = [
   { n: 1, f: 'u8', name: 'Nando' },                  // 0x53ae4 obj+0x6A
   { n: 1, f: 'u8', name: 'SpDieDamageType' },        // 0x53af4 obj+0x6B
   { n: 4, f: 'u32', name: 'DamageOnBit' },           // 0x53b04 obj+0x6C
-  { n: 1, f: 'u8', name: 'DropDataCount' },          // 0x53b14 obj+0xB8
-  { n: 0x14, f: 'f32x', name: 'DropData' },          // 0x53b24 obj+0x98 (raw 20B; 5 f32)
+  { n: 1, f: 'u8', name: 'u8_B8' },                  // 0x53b14 obj+0xB8 (unregistered u8)
+  { n: 0x14, f: 'f32x', name: 'heightOffsets' },     // 0x53b24 obj+0x98..0xAB: [FlyOfs, SwimTopOfs, SwimBottomOfs, TenjoOfs, MoguriBaseOfs] (0x54a58..0x54c28)
 ];
 
 function decodeDtb(buf, label = 'dtb') {
-  const r = new Rd(buf);
+  const r = new Rd(buf, label);
   const F = {};
   F.magic = r.u32();
   F.version = r.u32();
@@ -80,7 +87,11 @@ function decodeDtb(buf, label = 'dtb') {
   const cfg = F.flags13; // [0xBC..0xC8]
   const flag = (objOff) => cfg[objOff - 0xBC] ?? 0;
 
-  if (flag(0xC8) !== 0) tail.kindByte = r.u8();                    // 0x53b40 → +0x94buf[0]
+  if (flag(0xC8) !== 0) {
+    const dropData = r.i8();                                       // 0x53b40 -> +0x94buf[0], registered s8 "DropData" (0x54338..0x54348)
+    tail.DropData = dropData;
+    tail.kindByte = dropData;
+  }
   if (flag(0xC5) > 0) {                                            // 0x53b44..0x53bac
     // rows TOTAL = flags13[0xC5] (row 0 = template read @0x53b70; loop r7=1..count-1 @0x53b88);
     // alloc = 52*count (smulbb). First row goes to sp scratch, rows 1.. to +0x84buf[i*0x34].
@@ -102,19 +113,74 @@ function decodeRow(buf) {
 }
 
 function decodeDtp(buf, label = 'dtp') {
-  const r = new Rd(buf);
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  if (b.length < 0x4d) {
+    throw new Error(`${label}: DTP buffer too small (${b.length} B < 0x4d header)`);
+  }
+  const r = new Rd(b, label);
   const magic = r.u32();
   if (magic !== MAGIC_DTP) throw new Error(`${label}: bad magic 0x${magic.toString(16)} (expected "DTP\\0")`);
-  const F = { magic: 'DTP', version: '0x' + r.u32().toString(16) };
-  F.counts12 = [...r.bytes(12)];      // 0x08..0x13 (em001: 04 06 02 00 01 00 00 0e 02 05 01 01)
-  F.bodyRaw = { offset: '0x' + r.pos.toString(16), bytes: hex(r.bytes(r.left)) };
+  const verNum = r.u32();
+  if (verNum !== VERSION_DTP) {
+    throw new Error(`${label}: unsupported DTP version 0x${verNum.toString(16)} (expected 0x${VERSION_DTP.toString(16)})`);
+  }
+  const F = { magic: 'DTP', version: '0x' + verNum.toString(16) };
+  // Loader 0x55790..0x55bec (main.140): fixed 0x4D header:
+  //   0x08..0x17: 16 x u8 counts (first 12 kept as counts12 for backwards compatibility)
+  //   0x18..0x1F: 2 x f32; 0x20..0x3B: 14 x u16; 0x3C..0x4B: 4 x f32; 0x4C: 1 x u8
+  const counts16 = [...r.bytes(16)];
+  F.counts12 = counts16.slice(0, 12);
+  F.counts16 = counts16;
+  F.bodyRaw = { offset: '0x14', bytes: hex(b.subarray(0x14)) };
+  let off = 0x4d;
+  const c0 = counts16[0];
+  const c1 = counts16[1];
+  const c2 = counts16[2];
+  const minEnd = 0x4d + c0 * 4 + c1 * 13 + c2 * 12;
+  if (b.length < minEnd) {
+    throw new Error(`${label}: DTP truncated (${b.length} B < ${minEnd} B for c0=${c0}, c1=${c1}, c2=${c2})`);
+  }
+  const breakThresholds = [];
+  for (let i = 0; i < c0; i++, off += 4) {
+    breakThresholds.push({
+      partSlot: b[off],
+      threshLowHigh: b[off + 1],
+      threshG: b[off + 2],
+      rewardSlot: b[off + 3],
+    });
+  }
+  const sec1 = [];
+  for (let i = 0; i < c1; i++, off += 13) {
+    sec1.push({
+      unk0: b.readUInt32LE(off),
+      flag: b[off + 4],
+      f1: b.readFloatLE(off + 5),
+      f2: b.readFloatLE(off + 9),
+    });
+  }
+  const carveEntities = [];
+  for (let i = 0; i < c2; i++, off += 12) {
+    carveEntities.push({
+      entityId: b[off],
+      carveCount: b[off + 1],
+      pad: b.readUInt16LE(off + 2),
+      radius: b.readFloatLE(off + 4),
+      tailBytes: [b[off + 8], b[off + 9], b[off + 10], b[off + 11]],
+    });
+  }
+  F.breakThresholds = breakThresholds;
+  F.sec1 = sec1;
+  F.carveEntities = carveEntities;
+  F.sec2EndOffset = '0x' + off.toString(16);
   return F;
 }
 
 function decodeBuffer(buf, label = 'buffer') {
-  const magic = buf.readUInt32LE(0);
-  if (magic === MAGIC_DTB) return decodeDtb(buf, label);
-  if (magic === MAGIC_DTP) return decodeDtp(buf, label);
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  if (b.length < 4) throw new Error(`${label}: buffer too small (${b.length} B)`);
+  const magic = b.readUInt32LE(0);
+  if (magic === MAGIC_DTB) return decodeDtb(b, label);
+  if (magic === MAGIC_DTP) return decodeDtp(b, label);
   throw new Error(`${label}: unknown magic 0x${magic.toString(16)} (DTB/DTP only)`);
 }
 
@@ -123,6 +189,7 @@ function decodeArc(arcPath, regex) {
   const arc = readArc(buf, arcPath);
   const re = new RegExp(regex ?? '_dtbase$|_dtbparts$');
   let n = 0;
+  let failed = 0;
   for (const e of arc.entries) {
     if (!re.test(e.name)) continue;
     const payload = inflateEntry(buf, e, `${arcPath}:${e.name}`);
@@ -131,17 +198,19 @@ function decodeArc(arcPath, regex) {
       console.log(JSON.stringify(decodeBuffer(payload, e.name), null, 1));
       n++;
     } catch (err) {
-      console.log('decode failed:', err.message);
+      failed++;
+      console.error('decode failed:', err.message);
     }
   }
-  console.log(`\n# ${n} entries decoded`);
+  console.log(`\n# ${n} entries decoded, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
 }
 
 function main(argv) {
   const [target, regex] = argv;
   if (!target) {
-    console.log('usage: node dtbase.mjs <file|file.arc> [nameRegex]   (arc regex default "_dtbase$|_dtbparts$")');
-    process.exit(1);
+    console.error('usage: node dtbase.mjs <file|file.arc> [nameRegex]   (arc regex default "_dtbase$|_dtbparts$")');
+    process.exit(2);
   }
   if (target.toLowerCase().endsWith('.arc')) decodeArc(target, regex);
   else console.log(JSON.stringify(decodeBuffer(fs.readFileSync(target), target), null, 1));

@@ -44,21 +44,28 @@ export const TYPE_ATTACKDATA = 0x70bb64ba;
 export const TYPE_DTTUNE = 0x48e8ac29;
 export { TYPE_SBC, TYPE_HTS };
 
+export const BDD_VERSION = 0x20110219;
 export const BDD_HEADER_SIZE = 0x10;
 export const BDD_RECORD_SIZE = 0x2c;
+export const HDE_MAGIC = 'HDE\0';
+export const HDE_VERSION = 0x20160121;
 export const HDE_HEADER_SIZE = 0x10;
 export const HDE_RECORD_SIZE = 0x20;
 export const DTTUNE_HITZONE_ROW_SIZE = 10;
 
-// Default 32-byte SBC surface attribute templates (zero retail asset tables; neutral generic defaults
-// plus documented climb/ledge bit flags observed in MHGU 1.4.0 main 0x2E81CC / 0x2E81F4).
+// Default 32-byte SBC surface attribute templates (8 x u32 LE; zero retail asset tables).
+// Verified against MHGU 1.4.0 main 0x2E81CC / 0x2E81F4:
+//   - dword[0] (bytes 0..3): surface material/type ID (byte 0..1 id, byte 3 class=0x02 wall)
+//   - dword[1] (bytes 4..7): climb/footstep param (byte 4=0x1e angle/step param, byte 7=0x01 flag)
+//   - dword[2] (bytes 8..11): collision behavior flags:
+//       * byte 8 bit 3 (0x08) + byte 9 bit 2 (0x04) = 0x00000408 LE -> climbable wall contact bit (main 0x2E81CC)
+//       * byte 8 bit 0 (0x01) + byte 10 bit 0 (0x01) = 0x00010001 LE -> ledge step-up / climb-over band (main 0x2E81F4)
+//   - dword[3..7] (bytes 12..31): reserved/zero in generic defaults.
 // Callers building stage files for a specific map may override these via options or donor SBC files.
 export const DEFAULT_SBC_ATTRS = Object.freeze({
   ground: '0000000000000000000000000000000000000000000000000000000000000000',
   wall: '0000000000000000000000000000000000000000000000000000000000000000',
-  // Byte 8 bit 3 (0x08040000 dword2): climbable wall contact bit (main 0x2E81CC)
   climbWall: '010000021e000001080400000000000000000000000000000000000000000000',
-  // Byte 10 bit 0 (0x01000100 dword2): ledge step-up / climb-over trigger band (main 0x2E81F4)
   stepUpWall: 'f704000200000000010001000000000000000000000000000000000000000000',
 });
 
@@ -854,6 +861,12 @@ export function benchmarkGuRiseGuRoundtrip(sbcInput, {
 
 /**
  * Parse MHGU `bodydata` (`0x1AC7B52D`) hurtbox table (16 B header + N * 44 B records + 44 B sentinel).
+ * Verified record layout (44 B / 0x2C):
+ *   +0x00 i16 jointA, +0x02 i16 jointB, +0x04 u8 shapeType (0=sphere, 1=capsule, 2=bone-capsule),
+ *   +0x05 u8 unk05, +0x06 u8 meatRow (dttune hitzone row), +0x07 u8 unk07,
+ *   +0x08 u8 poolSlot (part durability/flinch slot 0..7), +0x09 u8 unk09,
+ *   +0x0a u16 flags, +0x0c u32 subBreakMask (e.g. 0x0001 tail sever, 0x0002 break2, 0x8000 break1),
+ *   +0x10 f32 radius, +0x14 f32[3] p0, +0x20 f32[3] p1.
  */
 export function parseBodydata(input, label = '<bodydata>') {
   const buf = asBuffer(input);
@@ -861,38 +874,52 @@ export function parseBodydata(input, label = '<bodydata>') {
     throw new Error(`${label}: buffer too small (${buf.length} B) for bodydata header`);
   }
   const magic = buf.toString('latin1', 0, 4);
+  if (magic !== 'BDD\0') {
+    throw new Error(`${label}: bad BDD magic ${JSON.stringify(magic)} (expected "BDD\\0")`);
+  }
   const version = buf.readUInt32LE(4);
+  if (version !== BDD_VERSION) {
+    throw new Error(`${label}: unsupported BDD version 0x${version.toString(16)} (expected 0x${BDD_VERSION.toString(16)})`);
+  }
   const count = buf.readUInt32LE(8);
   const unk0c = buf.readUInt32LE(12);
   const minSize = BDD_HEADER_SIZE + count * BDD_RECORD_SIZE;
   if (buf.length < minSize) {
     throw new Error(`${label}: bodydata truncated (${buf.length} B < ${minSize} B for ${count} records)`);
   }
+  if (buf.length !== minSize && buf.length !== minSize + BDD_RECORD_SIZE) {
+    throw new Error(`${label}: bodydata invalid length ${buf.length} B (expected ${minSize} B or ${minSize + BDD_RECORD_SIZE} B with sentinel)`);
+  }
+  const hasSentinel = buf.length === minSize + BDD_RECORD_SIZE;
+  if (hasSentinel) {
+    const sentinelJointA = buf.readInt16LE(minSize);
+    if (sentinelJointA !== -1) {
+      throw new Error(`${label}: bodydata sentinel record at 0x${minSize.toString(16)} has jointA=${sentinelJointA} (expected -1)`);
+    }
+  }
   const records = [];
   for (let i = 0; i < count; i++) {
     const o = BDD_HEADER_SIZE + i * BDD_RECORD_SIZE;
+    const flags = buf.readUInt16LE(o + 0x0a);
     records.push({
       jointA: buf.readInt16LE(o + 0x00),
       jointB: buf.readInt16LE(o + 0x02),
-      shapeType: buf[o + 0x04], // 0 = sphere, 1 = capsule
+      shapeType: buf[o + 0x04], // 0 = sphere, 1 = capsule, 2 = bone-to-bone capsule
       unk05: buf[o + 0x05],
-      part: buf[o + 0x06],
+      meatRow: buf[o + 0x06],
       unk07: buf[o + 0x07],
-      meatRow: buf[o + 0x08],
+      poolSlot: buf[o + 0x08],
       unk09: buf[o + 0x09],
-      flags0a: buf[o + 0x0a],
-      flags0b: buf[o + 0x0b],
-      unk0c: buf.readFloatLE(o + 0x0c),
+      flags,
+      flags0a: flags & 0xff,
+      flags0b: (flags >>> 8) & 0xff,
+      subBreakMask: buf.readUInt32LE(o + 0x0c),
       radius: buf.readFloatLE(o + 0x10),
       p0: [buf.readFloatLE(o + 0x14), buf.readFloatLE(o + 0x18), buf.readFloatLE(o + 0x1c)],
       p1: [buf.readFloatLE(o + 0x20), buf.readFloatLE(o + 0x24), buf.readFloatLE(o + 0x28)],
     });
   }
-  const hasSentinel = buf.length >= minSize + BDD_RECORD_SIZE;
-  const trailingHex = buf.length > minSize + (hasSentinel ? BDD_RECORD_SIZE : 0)
-    ? buf.subarray(minSize + (hasSentinel ? BDD_RECORD_SIZE : 0)).toString('hex')
-    : '';
-  return { magic, version, count, unk0c, records, hasSentinel, trailingHex };
+  return { magic, version, count, unk0c, records, hasSentinel, trailingHex: '' };
 }
 
 /**
@@ -905,7 +932,7 @@ export function writeBodydata(doc) {
   const total = BDD_HEADER_SIZE + (records.length + (hasSentinel ? 1 : 0)) * BDD_RECORD_SIZE + tail.length;
   const out = Buffer.alloc(total, 0);
   out.write(doc.magic ?? 'BDD\0', 0, 'latin1');
-  out.writeUInt32LE((doc.version ?? 0) >>> 0, 4);
+  out.writeUInt32LE((doc.version ?? BDD_VERSION) >>> 0, 4);
   out.writeUInt32LE(records.length >>> 0, 8);
   out.writeUInt32LE((doc.unk0c ?? 0) >>> 0, 12);
 
@@ -916,13 +943,15 @@ export function writeBodydata(doc) {
     out.writeInt16LE(r.jointB ?? -1, o + 0x02);
     out[o + 0x04] = (r.shapeType ?? 0) & 0xff;
     out[o + 0x05] = (r.unk05 ?? 0) & 0xff;
-    out[o + 0x06] = (r.part ?? 0) & 0xff;
+    out[o + 0x06] = (r.meatRow ?? 0) & 0xff;
     out[o + 0x07] = (r.unk07 ?? 0) & 0xff;
-    out[o + 0x08] = (r.meatRow ?? 0) & 0xff;
+    out[o + 0x08] = (r.poolSlot ?? 0) & 0xff;
     out[o + 0x09] = (r.unk09 ?? 0) & 0xff;
-    out[o + 0x0a] = (r.flags0a ?? 4) & 0xff;
-    out[o + 0x0b] = (r.flags0b ?? 2) & 0xff;
-    out.writeFloatLE(r.unk0c ?? 0, o + 0x0c);
+    const flags = r.flags !== undefined
+      ? (r.flags & 0xffff)
+      : ((((r.flags0b ?? 2) & 0xff) << 8) | ((r.flags0a ?? 4) & 0xff));
+    out.writeUInt16LE(flags, o + 0x0a);
+    out.writeUInt32LE((r.subBreakMask ?? 0) >>> 0, o + 0x0c);
     out.writeFloatLE(r.radius ?? 0, o + 0x10);
     const p0 = r.p0 ?? [0, 0, 0];
     const p1 = r.p1 ?? p0;
@@ -949,27 +978,41 @@ export function writeBodydata(doc) {
 export function convertRiseHurtShapesToBodydata(shapes, {
   scale = 100.0,
   yOffset = 0.0,
+  poolSlotMap = null,
   partMap = {},
+  defaultPoolSlot = undefined,
   defaultPart = 1,
 } = {}) {
+  const slotMap = poolSlotMap ?? partMap ?? {};
+  const fallbackPoolSlot = defaultPoolSlot ?? defaultPart;
   return shapes.map(s => {
-    const isCapsule = s.type === 'capsule' || s.shapeType === 1;
+    const shapeType = s.shapeType !== undefined
+      ? (s.shapeType & 0xff)
+      : (s.type === 'bone_capsule' ? 2 : (s.type === 'capsule' ? 1 : 0));
+    const hasP1 = shapeType === 1 || shapeType === 2;
     const p0 = [s.p0[0] * scale, s.p0[1] * scale + yOffset, s.p0[2] * scale];
-    const srcP1 = isCapsule ? (s.p1 ?? s.p0) : s.p0;
+    const srcP1 = hasP1 ? (s.p1 ?? s.p0) : s.p0;
     const p1 = [srcP1[0] * scale, srcP1[1] * scale + yOffset, srcP1[2] * scale];
-    const meat = s.meatRow ?? s.meat ?? 0;
+    const meatRow = (s.meatRow ?? s.meat ?? 0) & 0xff;
+    const poolSlot = (Object.prototype.hasOwnProperty.call(slotMap, meatRow)
+      ? slotMap[meatRow]
+      : (s.poolSlot ?? s.part ?? fallbackPoolSlot)) & 0xff;
+    const flags = s.flags !== undefined
+      ? (s.flags & 0xffff)
+      : ((((s.flags0b ?? 2) & 0xff) << 8) | ((s.flags0a ?? 4) & 0xff));
     return {
       jointA: s.jointA ?? 0,
       jointB: s.jointB ?? -1,
-      shapeType: isCapsule ? 1 : 0,
-      unk05: 0,
-      part: Object.prototype.hasOwnProperty.call(partMap, meat) ? partMap[meat] : (s.part ?? defaultPart),
-      unk07: 0,
-      meatRow: meat,
-      unk09: 0,
-      flags0a: s.flags0a ?? 4,
-      flags0b: s.flags0b ?? 2,
-      unk0c: 0,
+      shapeType,
+      unk05: (s.unk05 ?? 0) & 0xff,
+      meatRow,
+      unk07: (s.unk07 ?? 0) & 0xff,
+      poolSlot,
+      unk09: (s.unk09 ?? 0) & 0xff,
+      flags,
+      flags0a: flags & 0xff,
+      flags0b: (flags >>> 8) & 0xff,
+      subBreakMask: (s.subBreakMask ?? 0) >>> 0,
       radius: s.radius * scale,
       p0,
       p1,
@@ -978,7 +1021,12 @@ export function convertRiseHurtShapesToBodydata(shapes, {
 }
 
 /**
- * Parse MHGU `HDE` enemy `attackdata` (`0x70BB64BA`, 16 B header + N * 32 B records).
+ * Parse MHGU `HDE\0` enemy `attackdata` (`0x70BB64BA`, 16 B header + N * 32 B records).
+ * Verified against ARM32 consumers:
+ *   - `0x71044`: header `+0x08` is `u32 count`
+ *   - `0x7dd38..0x7ddcc`: record `+0x00` is `i16 start`, `+0x02` is `u16 dur` (duration frames, NOT end frame)
+ *   - `0x7dde0`: record `+0x0c` is `u16 attr` (full 16-bit element/ailment bitfield, NOT u8)
+ *   - `0x7de00`: record `+0x19` is `u8 htsGroup`
  */
 export function parseAttackdata(input, label = '<attackdata>') {
   const buf = asBuffer(input);
@@ -986,58 +1034,62 @@ export function parseAttackdata(input, label = '<attackdata>') {
     throw new Error(`${label}: buffer too small (${buf.length} B) for HDE header`);
   }
   const magic = buf.toString('latin1', 0, 4);
+  if (magic !== HDE_MAGIC) {
+    throw new Error(`${label}: bad HDE magic ${JSON.stringify(magic)} (expected "HDE\\0")`);
+  }
   const version = buf.readUInt32LE(4);
-  const count = buf.readUInt16LE(8);
-  const flags0a = buf.readUInt16LE(10);
+  if (version !== HDE_VERSION) {
+    throw new Error(`${label}: unsupported HDE version 0x${version.toString(16)} (expected 0x${HDE_VERSION.toString(16)})`);
+  }
+  const count = buf.readUInt32LE(8);
   const unk0c = buf.readUInt32LE(12);
   const expected = HDE_HEADER_SIZE + count * HDE_RECORD_SIZE;
-  if (buf.length < expected) {
-    throw new Error(`${label}: HDE truncated (${buf.length} B < ${expected} B for ${count} records)`);
+  if (buf.length !== expected) {
+    throw new Error(`${label}: HDE size mismatch (${buf.length} B != ${expected} B for ${count} records)`);
   }
   const records = [];
   for (let i = 0; i < count; i++) {
     const o = HDE_HEADER_SIZE + i * HDE_RECORD_SIZE;
+    const start = buf.readInt16LE(o + 0x00);
+    const dur = buf.readUInt16LE(o + 0x02);
+    const attr = buf.readUInt16LE(o + 0x0c);
     records.push({
       index: i,
-      frameStart: buf.readUInt16LE(o + 0x00),
-      frameEnd: buf.readUInt16LE(o + 0x02),
+      start,
+      dur,
       damage: buf.readUInt16LE(o + 0x04),
       reaction: buf.readUInt16LE(o + 0x06),
-      elementBits: buf[o + 0x0c],
+      attr,
       htsGroup: buf[o + 0x19],
       rawHex: buf.subarray(o, o + HDE_RECORD_SIZE).toString('hex'),
     });
   }
-  const trailingHex = buf.length > expected ? buf.subarray(expected).toString('hex') : '';
-  return { magic, version, count, flags0a, unk0c, records, trailingHex };
+  return { magic, version, count, unk0c, records };
 }
 
 /**
- * Serialize MHGU `HDE` enemy `attackdata` back into binary form, applying structured fields
- * (`frameStart`, `frameEnd`, `damage`, `reaction`, `elementBits`, `htsGroup`) over `rawHex`.
+ * Serialize MHGU `HDE\0` enemy `attackdata` back into binary form, applying structured fields
+ * (`start`, `dur`, `damage`, `reaction`, `attr`, `htsGroup`) over `rawHex`.
  */
 export function writeAttackdata(doc) {
   const records = doc.records ?? [];
-  const tail = doc.trailingHex ? Buffer.from(doc.trailingHex, 'hex') : Buffer.alloc(0);
-  const out = Buffer.alloc(HDE_HEADER_SIZE + records.length * HDE_RECORD_SIZE + tail.length, 0);
-  out.write(doc.magic ?? 'HDE\0', 0, 'latin1');
-  out.writeUInt32LE((doc.version ?? 0) >>> 0, 4);
-  out.writeUInt16LE(records.length & 0xffff, 8);
-  out.writeUInt16LE((doc.flags0a ?? 0) & 0xffff, 10);
+  const out = Buffer.alloc(HDE_HEADER_SIZE + records.length * HDE_RECORD_SIZE, 0);
+  out.write(doc.magic ?? HDE_MAGIC, 0, 'latin1');
+  out.writeUInt32LE((doc.version ?? HDE_VERSION) >>> 0, 4);
+  out.writeUInt32LE(records.length >>> 0, 8);
   out.writeUInt32LE((doc.unk0c ?? 0) >>> 0, 12);
 
   for (let i = 0; i < records.length; i++) {
     const r = records[i];
     const o = HDE_HEADER_SIZE + i * HDE_RECORD_SIZE;
     if (r.rawHex) Buffer.from(r.rawHex, 'hex').copy(out, o, 0, HDE_RECORD_SIZE);
-    if (r.frameStart !== undefined) out.writeUInt16LE(r.frameStart & 0xffff, o + 0x00);
-    if (r.frameEnd !== undefined) out.writeUInt16LE(r.frameEnd & 0xffff, o + 0x02);
+    if (r.start !== undefined) out.writeInt16LE(r.start, o + 0x00);
+    if (r.dur !== undefined) out.writeUInt16LE(r.dur & 0xffff, o + 0x02);
     if (r.damage !== undefined) out.writeUInt16LE(r.damage & 0xffff, o + 0x04);
     if (r.reaction !== undefined) out.writeUInt16LE(r.reaction & 0xffff, o + 0x06);
-    if (r.elementBits !== undefined) out[o + 0x0c] = r.elementBits & 0xff;
+    if (r.attr !== undefined) out.writeUInt16LE(r.attr & 0xffff, o + 0x0c);
     if (r.htsGroup !== undefined) out[o + 0x19] = r.htsGroup & 0xff;
   }
-  if (tail.length > 0) tail.copy(out, HDE_HEADER_SIZE + records.length * HDE_RECORD_SIZE);
   return out;
 }
 
@@ -1065,8 +1117,9 @@ export function patchHtsGroup(htsBuf, groupIndex, items) {
 }
 
 /**
- * Encode MHGU `dttune` 10-byte hitzone rows:
- * `[cut, impact, shot, fire, water, thunder, ice, dragon, stun, exhaust]`.
+ * Encode MHGU `dttune` 10-byte hitzone rows (verified against retail `_dttune` & `mhgu.db`):
+ * `[cut, impact, shot, fire, water, ice, thunder, dragon, stun, exhaust]`.
+ * NOTE: byte 5 = ice, byte 6 = thunder (matching `dttune.md` & `monster_damage`).
  */
 export function encodeDttuneHitzoneRows(rows) {
   const out = Buffer.alloc(rows.length * DTTUNE_HITZONE_ROW_SIZE);
@@ -1074,7 +1127,7 @@ export function encodeDttuneHitzoneRows(rows) {
     const r = rows[i];
     const vals = Array.isArray(r)
       ? r
-      : [r.cut, r.impact, r.shot, r.fire, r.water, r.thunder, r.ice, r.dragon, r.stun, r.exhaust ?? 100];
+      : [r.cut, r.impact, r.shot, r.fire, r.water, r.ice, r.thunder, r.dragon, r.stun, r.exhaust ?? 100];
     if (vals.length !== DTTUNE_HITZONE_ROW_SIZE) {
       throw new Error(`encodeDttuneHitzoneRows: row[${i}] must have 10 entries, got ${vals.length}`);
     }

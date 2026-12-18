@@ -17,9 +17,11 @@
 //
 // Exit codes: 0 = as asked, 1 = --check found a mismatch.
 import fs from "node:fs";
-import { pathToFileURL } from "node:url";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const FLAT = "G:/omp works/MHGU/main.140.flat.bin"; // sha256 a8cfb11465470184 (shared with stringxref.mjs)
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FLAT = process.env.FLAT || path.resolve(HERE, "..", "..", "main.140.flat.bin"); // sha256 a8cfb11465470184 (shared with stringxref.mjs)
 const buf = fs.readFileSync(FLAT);
 const rd = (v) => buf.readUInt32LE(v + 0x100) >>> 0;
 const TEXT_END = 0x13f1dec;

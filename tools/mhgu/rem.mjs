@@ -74,7 +74,14 @@ export function parseHagi(buf, label = '<buffer>') {
     const item = buf.readUInt16LE(off + 2);
     if (chance === 0xff && count === 0xff && item === 0) {
       // FF FF 00 00 closes a table; once no table is open it is the padding that fills the rest of the file.
-      if (cur === null) break;
+      if (cur === null) {
+        for (let rest = off + 4; rest + 4 <= HAGI_SIZE; rest += 4) {
+          if (buf[rest] !== 0xff || buf[rest + 1] !== 0xff || buf.readUInt16LE(rest + 2) !== 0) {
+            throw new Error(`${label}: dirty trailing hagi slot at ${hex(rest)} (expected FF FF 00 00)`);
+          }
+        }
+        break;
+      }
       tables.push(cur);
       cur = null;
       continue;
@@ -85,6 +92,9 @@ export function parseHagi(buf, label = '<buffer>') {
     if (cur === null) cur = [];
     cur.push({ chance, count, item });
     if (cur.length > HAGI_SLOTS) throw new Error(`${label}: table at ${hex(off)} exceeds ${HAGI_SLOTS} entries`);
+  }
+  if (cur !== null) {
+    throw new Error(`${label}: unterminated hagi table at EOF (${cur.length} entries without FF FF 00 00)`);
   }
   return { header: buf.subarray(0, HAGI_HEADER), tables, end: off };
 }
